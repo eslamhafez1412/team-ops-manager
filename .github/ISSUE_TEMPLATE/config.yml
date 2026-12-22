@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/eslamhafez1412/team-ops-manager/security/advisories/new
+    about: Report privately. Never open a public issue for a security problem.
+  - name: First-run problems
+    url: https://github.com/eslamhafez1412/team-ops-manager#troubleshooting
+    about: The troubleshooting table covers the common setup errors.

@@ -1,0 +1,61 @@
+name: Bug Report
+description: Report a reproducible bug in the API, web UI, database, or Android app
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! For security vulnerabilities, please use `SECURITY.md` instead of a public issue.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - API / Serverless / Express
+        - Auth / RBAC / Audit
+        - Database / Prisma / Directory Bridge
+        - Web UI
+        - Android App (Kotlin / Compose)
+        - Docs / CI
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug.
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Configure environment with ...
+        2. Call / open ...
+        3. See error ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / Screenshots (remove any secrets first)
+      render: shell
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "Node version, OS, commit hash, Android version/device (if applicable)"

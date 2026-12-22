@@ -1,0 +1,40 @@
+name: Feature Request
+description: Suggest an improvement or new capability for team-ops-manager
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - API / Domain Logic
+        - Auth / RBAC / Audit
+        - Database / Directory Bridge
+        - Web UI
+        - Android App
+        - Documentation / DX
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Goal
+      description: What problem does this solve, or what workflow does it improve?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the behavior, API contract, or UI change you have in mind.
+    validations:
+      required: true
+
+  - type: textarea
+    id: security_rbac
+    attributes:
+      label: Security / RBAC / RTL Impact
+      description: Does this require new permissions in `api/_lib/rbac.ts`, audit events, or Arabic RTL considerations?

@@ -224,6 +224,7 @@ docs/           architecture, auth, RBAC, database, screenshots
 - Login failures are indistinguishable (unknown email, wrong password, inactive account) and unknown emails pay the same hashing cost.
 - The directory mirror role is denied every manager table; the connector only reads and only touches its own mirror tables.
 - Refused requests are audited even when the request itself fails.
+- Found a vulnerability? Report it privately as [SECURITY.md](SECURITY.md) describes; please do not open a public issue.
 
 ## Troubleshooting
 
