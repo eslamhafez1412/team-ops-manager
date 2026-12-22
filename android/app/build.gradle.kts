@@ -15,10 +15,10 @@ val sentryDsn = (project.findProperty("app.sentryDsn") as String?) ?: ""
 val keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
 
 android {
-    namespace = "com.example.teammanager"
+    namespace = "io.github.eslamhafez1412.teamops"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.example.teammanager"
+        applicationId = "io.github.eslamhafez1412.teamops"
         minSdk = 26
         targetSdk = 35
         versionCode = 2
@@ -37,6 +37,22 @@ android {
             }
         }
     }
+    // A build that will be published must be signed. Debug builds and pull requests do
+    // not need a key, so they keep working; a release build without one stops here with
+    // the reason, instead of producing an unsigned APK that looks ready to ship.
+    gradle.taskGraph.whenReady {
+        val publishing = allTasks.any {
+            it.name == "assembleRelease" || it.name == "bundleRelease" || it.name == "packageRelease"
+        }
+        if (publishing && keystorePath == null) {
+            throw GradleException(
+                "A release build needs a signing key. Set ANDROID_KEYSTORE_PATH, " +
+                    "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD " +
+                    "in the environment. The key never lives in this repository."
+            )
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true

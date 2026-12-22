@@ -4,12 +4,12 @@
 -renamesourcefileattribute SourceFile
 
 # The launcher entry points are referenced only from the manifest.
--keep class com.example.teammanager.AppApplication { *; }
--keep class com.example.teammanager.MainActivity { *; }
+-keep class io.github.eslamhafez1412.teamops.AppApplication { *; }
+-keep class io.github.eslamhafez1412.teamops.MainActivity { *; }
 
 # Keep the JSON-facing data classes' names out of the obfuscator's way when they
 # appear in a stack trace; their fields are read directly, never by reflection.
--keepnames class com.example.teammanager.data.**
+-keepnames class io.github.eslamhafez1412.teamops.data.**
 
 # Compose, Material 3, AndroidX and Kotlin ship their own consumer rules; these
 # silence the warnings R8 emits for optional references those libraries carry.

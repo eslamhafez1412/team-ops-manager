@@ -220,7 +220,21 @@ gradle :app:assembleDebug
 gradle :app:testDebugUnitTest
 ```
 
-`API_BASE_URL` وعنوان manifest التحديث ليهم قيمة افتراضية في `android/app/build.gradle.kts`، وتقدر تغيّرها من سطر الأوامر من غير ما تلمس الملف: `-Papp.apiBaseUrl=http://192.168.1.10:3000` و`-Papp.updateManifestUrl=https://…/app-update.json`. وتوقيع الإصدار بيقرا مسار keystore من البيئة، فمفيش توقيع بيحصل بالغلط في CI.
+`API_BASE_URL` وعنوان manifest التحديث ليهم قيمة افتراضية في `android/app/build.gradle.kts`، وتقدر تغيّرها من سطر الأوامر من غير ما تلمس الملف: `-Papp.apiBaseUrl=http://192.168.1.10:3000` و`-Papp.updateManifestUrl=https://…/app-update.json`.
+
+معرّف التطبيق: `io.github.eslamhafez1412.teamops`.
+
+**التوقيع.** المفتاح عمره ما بيكون جوه المستودع. بناء الإصدار بيقراه من البيئة و**بيقف برسالة واضحة** لو مش موجود، فمستحيل يطلع APK غير موقّع شكله جاهز للنشر؛ أما بناء الـdebug والـPR فمش محتاجين مفتاح خالص.
+
+```bash
+export ANDROID_KEYSTORE_PATH=/path/outside/the/repo/release.jks
+export ANDROID_KEYSTORE_PASSWORD=…   # من مدير الباسوردات، مش ملف في الريبو
+export ANDROID_KEY_ALIAS=…
+export ANDROID_KEY_PASSWORD=…
+gradle :app:assembleRelease
+```
+
+**مسار التحديث.** الـmanifest بيتقدّم من GitHub Pages والـAPK من GitHub Releases. سكربت `scripts/publish-update.mjs` بيكتب `app-update.json` جنب الـAPK وبيضبط متغيرات `UPDATE_*` الأربعة اللي الفنكشن بيقراها، ومعاها SHA-256 للـAPK — والتطبيق بيرفض تثبيت أي ملف مش مطابق. النشر مستني APK موقّع.
 
 ## شكل المستودع
 

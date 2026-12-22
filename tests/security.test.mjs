@@ -85,8 +85,10 @@ test(
     const stamp = Date.now();
     const password = "Member-Password-2026";
 
+    let memberCount = 0;
     async function makeMember(role) {
-      const email = `${role.toLowerCase()}-${stamp}@example.test`;
+      memberCount += 1;
+      const email = `${role.toLowerCase()}-${stamp}-${memberCount}@example.test`;
       const created = await call("/api/v1/users", {
         method: "POST",
         token: ownerToken,

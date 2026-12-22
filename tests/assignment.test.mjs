@@ -38,8 +38,12 @@ test("assignment, visibility and accountability follow the task's shape", { skip
   const password = "Member-Password-2026";
   const owner = (await login(EMAIL, PASSWORD)).json.token;
 
+  let memberCount = 0;
   async function makeMember(role) {
-    const email = `${role.toLowerCase()}-${stamp}@example.test`;
+    // Two members can share a role, so the address needs its own counter as well as
+    // the timestamp: the same address twice is a 409, not a second member.
+    memberCount += 1;
+    const email = `${role.toLowerCase()}-${stamp}-${memberCount}@example.test`;
     const created = await call("/api/v1/users", {
       method: "POST",
       token: owner,

@@ -230,7 +230,26 @@ gradle :app:assembleDebug        # debug APK
 gradle :app:testDebugUnitTest    # Robolectric: startup + rendered screens
 ```
 
-Both URLs have a default in `android/app/build.gradle.kts` and can be overridden from the command line without editing it: `-Papp.apiBaseUrl=http://192.168.1.10:3000` and `-Papp.updateManifestUrl=https://…/app-update.json`. Release signing reads a keystore path from the environment, so nothing is signed by accident in CI.
+Both URLs have a default in `android/app/build.gradle.kts` and can be overridden from the command line without editing it: `-Papp.apiBaseUrl=http://192.168.1.10:3000` and `-Papp.updateManifestUrl=https://…/app-update.json`.
+
+The application id is `io.github.eslamhafez1412.teamops`.
+
+**Signing.** The key never lives in this repository. A release build reads it from the
+environment and stops with a clear message when it is missing, so an unsigned APK can never
+look ready to publish; debug builds and pull requests need no key at all.
+
+```bash
+export ANDROID_KEYSTORE_PATH=/path/outside/the/repo/release.jks
+export ANDROID_KEYSTORE_PASSWORD=…   # from your password manager, never a file in the repo
+export ANDROID_KEY_ALIAS=…
+export ANDROID_KEY_PASSWORD=…
+gradle :app:assembleRelease
+```
+
+**Update feed.** The manifest is served from GitHub Pages and the APK from GitHub Releases.
+`scripts/publish-update.mjs` writes `app-update.json` next to the APK and sets the four
+`UPDATE_*` variables the manifest function reads, including the APK's SHA-256 — the app
+refuses to install a download that does not match it. Publishing waits for a signed APK.
 
 ## Repository layout
 
