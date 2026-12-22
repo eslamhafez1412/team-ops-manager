@@ -260,6 +260,10 @@ export const taskService = {
 
     if (patch.assignedUserId !== undefined) {
       if (patch.assignedUserId === null) {
+        // Model C rule 4 holds after creation too: a task may not be left with nobody.
+        if (!stored.assigneeAgentId) {
+          throw badRequest("A task needs an assignee: a person, an agent, or both.");
+        }
         data.assignedUserId = null;
       } else {
         const candidate = await taskRepository.activeUser(patch.assignedUserId);

@@ -140,6 +140,42 @@ test("assignment, visibility and accountability follow the task's shape", { skip
   assert.ok(stillThere, "the task survives the refused edit");
 });
 
+test("the last assignee cannot be cleared, so a task never becomes an orphan", { skip }, async () => {
+  const owner = (await login(EMAIL, PASSWORD)).json.token;
+  const stamp = Date.now();
+  const password = "Member-Password-2026";
+  const email = `orphan-${stamp}@example.test`;
+  const member = await call("/api/v1/users", {
+    method: "POST",
+    token: owner,
+    body: { displayName: "Orphan", email, role: "AGENT", password }
+  });
+  const department = await call("/api/v1/departments", {
+    method: "POST",
+    token: owner,
+    body: { nameAr: `قسم ${stamp}` }
+  });
+  const created = await call("/api/v1/tasks", {
+    method: "POST",
+    token: owner,
+    body: {
+      title: `Solo task ${stamp}`,
+      departmentId: department.json.department.id,
+      deliverable: "Only a person carries it",
+      acceptanceCriteria: ["It is done"],
+      assignedUserId: member.json.user.id
+    }
+  });
+  assert.equal(created.status, 201, `creating the task: ${JSON.stringify(created.json)}`);
+
+  const cleared = await call(`/api/v1/tasks?id=${created.json.task.id}`, {
+    method: "PATCH",
+    token: owner,
+    body: { assignedUserId: null }
+  });
+  assert.equal(cleared.status, 400, "clearing the only assignee must be refused");
+});
+
 test("a task with neither an agent nor a person is refused", { skip }, async () => {
   const owner = (await login(EMAIL, PASSWORD)).json.token;
   const stamp = Date.now();
