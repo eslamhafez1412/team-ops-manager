@@ -131,10 +131,22 @@ test("a completed task takes no approval, and none can be decided after it close
   assert.equal(task.status, 201, JSON.stringify(task.json));
   const taskId = task.json.task.id;
 
+  // The workflow moves NEW -> IN_PROGRESS -> REVIEW -> COMPLETED; each step carries the
+  // version the caller is looking at, so the task is re-read between them.
+  let version = task.json.task.version;
+  for (const status of ["IN_PROGRESS", "REVIEW"]) {
+    const step = await call(`/api/v1/tasks?id=${taskId}`, {
+      method: "PATCH",
+      token: owner,
+      body: { status, version }
+    });
+    assert.equal(step.status, 200, `moving to ${status}: ${JSON.stringify(step.json)}`);
+    version = step.json.task.version;
+  }
   const done = await call(`/api/v1/tasks?id=${taskId}`, {
     method: "PATCH",
     token: owner,
-    body: { status: "COMPLETED", evidence: ["done"], version: task.json.task.version }
+    body: { status: "COMPLETED", evidence: ["done"], version }
   });
   assert.equal(done.status, 200, JSON.stringify(done.json));
 
