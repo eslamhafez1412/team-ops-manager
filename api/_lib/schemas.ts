@@ -14,9 +14,9 @@ export const refreshSchema = z.object({
 });
 
 /**
- * One policy for a new password, wherever it is set: at least 10 characters, with a
- * letter and a digit. Creating an account starts lower (8 characters, see
- * createUserSchema) because an owner creates it for someone else to change.
+ * One policy for a password, wherever it is set: at least 10 characters, with a letter
+ * and a digit. Creating an account and changing a password both go through it, and the
+ * UI states the same rule.
  */
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(200),
@@ -79,7 +79,12 @@ export const createUserSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
   email: z.string().trim().max(254).email(),
   role: z.string().trim().min(1).max(40),
-  password: z.string().min(8).max(200),
+  password: z
+    .string()
+    .min(10)
+    .max(200)
+    .refine((value) => /[A-Za-z]/.test(value), { message: "Password needs a letter." })
+    .refine((value) => /[0-9]/.test(value), { message: "Password needs a digit." }),
   // Model C: the department a manager manages. Only DEPARTMENT_MANAGER uses it for scoping.
   departmentId: z.string().trim().min(1).max(128).nullable().optional()
 });

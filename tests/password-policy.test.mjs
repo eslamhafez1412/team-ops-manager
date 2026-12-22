@@ -1,7 +1,7 @@
 // One password policy, wherever a password is chosen.
 //
-// A new password needs 10 characters with a letter and a digit. Creating an account
-// starts lower (8 characters) because an owner creates it for someone else to change.
+// A password needs 10 characters with a letter and a digit, whether it comes with the
+// account or replaces one.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { changePasswordSchema, createUserSchema } from "../dist/api/_lib/schemas.js";
@@ -25,8 +25,9 @@ test("the schema says why a password was refused", () => {
   );
 });
 
-test("creating an account starts at eight characters", () => {
+test("creating an account uses the same rule as changing a password", () => {
   const base = { displayName: "New Person", email: "person@example.com", role: "AGENT" };
-  assert.equal(createUserSchema.safeParse({ ...base, password: "seven77" }).success, false);
-  assert.equal(createUserSchema.safeParse({ ...base, password: "eight888" }).success, true);
+  assert.equal(createUserSchema.safeParse({ ...base, password: "eight888" }).success, false);
+  assert.equal(createUserSchema.safeParse({ ...base, password: "allletters" }).success, false);
+  assert.equal(createUserSchema.safeParse({ ...base, password: "longenough1" }).success, true);
 });

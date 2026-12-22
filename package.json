@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Governed team operations manager: tasks, approvals, RBAC, audit log, offline Android client",
   "license": "MIT",
+  "author": "Eslam Hafez",
   "homepage": "https://github.com/eslamhafez1412/team-ops-manager#readme",
   "repository": {
     "type": "git",

@@ -4,6 +4,8 @@ Every release lists what changed and why. Versions follow the tags in this repos
 
 ## v1.0.2
 
+Released by Eslam Hafez.
+
 ### Security
 
 - **Sign-out clears the device.** The cache of tasks, agents and the directory snapshot,
@@ -28,8 +30,8 @@ Every release lists what changed and why. Versions follow the tags in this repos
   account exists.
 - **Update downloads are verified.** The manifest carries the SHA-256 of the APK; a file
   that does not match is deleted before the installer ever sees it.
-- **One password policy.** A new password needs 10 characters with a letter and a digit;
-  creating an account starts at 8 characters.
+- **One password policy.** A password needs 10 characters with a letter and a digit,
+  whether the account is created with it or it is changed later.
 
 ### Added
 

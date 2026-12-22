@@ -7,6 +7,8 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
+**Maintainer:** Eslam Hafez
+
 A small self-hosted operations manager for a team that mixes people and AI agents: departments, tasks with exactly one owner, approvals, an audit trail, a permission matrix, and an Android app that keeps working offline.
 
 It is not a framework and not a product. It is the architecture I keep reaching for when a team needs something more accountable than a shared spreadsheet, cleaned up as a starter you can read in an hour.
