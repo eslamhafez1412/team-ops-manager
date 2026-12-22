@@ -1,0 +1,33 @@
+# Contributing
+
+Small project, few rules.
+
+1. **No secrets.** Keys, tokens, passwords and database URLs come from environment
+   variables only. `.env*` is ignored except `.env.example`.
+2. **Fail loudly.** Missing or wrong configuration stops the app with a clear message.
+   No half-working mode, no silent fallback to a dangerous default.
+3. **Everything that mattered is recorded.** A permission decision, a write, a delete:
+   if you cannot read back what happened and why, the feature is not finished.
+4. **One owner per task.** A task may gain contributors, but responsibility stays with
+   one assignee, and it does not close without evidence.
+5. **Keep the matrix honest.** A new route names its permission in
+   `api/_lib/rbac.ts` and gets a row in `docs/RBAC.md` in the same change.
+6. **Arabic RTL first.** The UI is Arabic and right-to-left. Check the direction of a
+   new screen before calling it done.
+
+Before opening a pull request:
+
+```bash
+npm install
+npm run db:validate
+npm test
+npm run typecheck
+```
+
+For the Android app:
+
+```bash
+cd android && gradle :app:assembleDebug :app:testDebugUnitTest
+```
+
+Open an issue for anything larger than a typo so the design lands before the code.

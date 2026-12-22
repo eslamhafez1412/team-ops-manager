@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://team-ops.local/schemas/task.schema.json",
+  "title": "Team Ops Task",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "title", "department_id", "assignee_agent_id", "status", "created_at", "deliverable", "acceptance_criteria"],
+  "properties": {
+    "id": { "type": "string", "minLength": 1 },
+    "title": { "type": "string", "minLength": 3 },
+    "description": { "type": "string" },
+    "department_id": { "type": "string", "minLength": 1 },
+    "assignee_agent_id": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["new", "in_progress", "review", "completed", "blocked"] },
+    "priority": { "enum": ["low", "normal", "high", "urgent"], "default": "normal" },
+    "created_at": { "type": "string", "format": "date-time" },
+    "due_at": { "type": ["string", "null"], "format": "date-time" },
+    "deliverable": { "type": "string", "minLength": 1 },
+    "acceptance_criteria": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
+    "owner_approval_required": { "type": "boolean", "default": false },
+    "evidence": { "type": "array", "items": { "type": "string" }, "default": [] },
+    "updates": { "type": "array", "items": { "type": "object" }, "default": [] }
+  }
+}

@@ -1,0 +1,181 @@
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+
+enum TaskStatus {
+  NEW
+  IN_PROGRESS
+  REVIEW
+  COMPLETED
+  BLOCKED
+}
+
+enum TaskPriority {
+  LOW
+  NORMAL
+  HIGH
+  URGENT
+}
+
+enum ApprovalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum UserRole {
+  OWNER
+  COORDINATOR
+  AGENT
+  REVIEWER
+  AUDITOR
+  DEPARTMENT_MANAGER
+  MANAGER
+}
+
+enum AgentConnectionStatus {
+  PLANNED
+  DISCONNECTED
+  CONNECTED
+  DISABLED
+}
+
+model User {
+  id            String   @id @default(cuid())
+  displayName   String
+  email         String   @unique
+  authSubject   String   @unique
+  passwordHash  String?
+  failedLoginCount Int   @default(0)
+  lockedUntil   DateTime?
+  tokenVersion  Int      @default(0)
+  role          UserRole @default(AGENT)
+  active        Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  assignedTasks Task[]   @relation("TaskAssignee")
+  auditEvents   AuditEvent[]
+  approvals     ApprovalRequest[] @relation("ApprovalDecider")
+  refreshTokens RefreshToken[]
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  nameAr      String
+  description String?
+  active      Boolean  @default(true)
+  isPrivate   Boolean  @default(false)
+  agents      Agent[]
+  tasks       Task[]
+  createdAt   DateTime @default(now())
+}
+
+model Agent {
+  id             String   @id
+  name           String
+  isPrivate      Boolean  @default(false)
+  provider       String
+  role           String
+  status         AgentConnectionStatus @default(PLANNED)
+  departmentId   String
+  department     Department @relation(fields: [departmentId], references: [id])
+  capabilities   Json
+  lastCheckedAt  DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  tasks           Task[]
+
+  @@index([departmentId])
+}
+
+model Task {
+  id                    String     @id @default(cuid())
+  title                 String
+  description           String?
+  departmentId          String
+  department            Department @relation(fields: [departmentId], references: [id])
+  assigneeAgentId       String
+  assigneeAgent         Agent      @relation(fields: [assigneeAgentId], references: [id])
+  assignedUserId        String?
+  assignedUser          User?      @relation("TaskAssignee", fields: [assignedUserId], references: [id])
+  status                TaskStatus @default(NEW)
+  priority              TaskPriority @default(NORMAL)
+  dueAt                 DateTime?
+  deliverable           String
+  acceptanceCriteria    Json
+  ownerApprovalRequired Boolean    @default(false)
+  evidence              Json
+  archivedAt            DateTime?
+  version               Int        @default(0)
+  createdAt             DateTime   @default(now())
+  updatedAt             DateTime   @updatedAt
+  approvals             ApprovalRequest[]
+  auditEvents           AuditEvent[]
+
+  @@index([archivedAt])
+  @@index([status])
+  @@index([departmentId])
+  @@index([assigneeAgentId])
+  @@index([assignedUserId])
+  @@index([createdAt])
+}
+
+model ApprovalRequest {
+  id           String         @id @default(cuid())
+  taskId       String
+  task         Task           @relation(fields: [taskId], references: [id])
+  requestedBy  String
+  reason       String
+  status       ApprovalStatus @default(PENDING)
+  decidedById  String?
+  decidedBy    User?          @relation("ApprovalDecider", fields: [decidedById], references: [id])
+  decisionNote String?
+  createdAt    DateTime       @default(now())
+  decidedAt    DateTime?
+  version      Int            @default(0)
+
+  @@index([status])
+  @@index([taskId])
+  auditEvents  AuditEvent[]
+}
+
+model AuditEvent {
+  id          String   @id @default(cuid())
+  actorId     String
+  actor       User     @relation(fields: [actorId], references: [id])
+  action      String
+  entityType  String
+  entityId    String
+  details     Json
+  occurredAt  DateTime @default(now())
+  taskId      String?
+  task        Task?    @relation(fields: [taskId], references: [id])
+  approvalId  String?
+  approval    ApprovalRequest? @relation(fields: [approvalId], references: [id])
+
+  @@index([entityType, entityId])
+  @@index([occurredAt])
+}
+
+/// Phase 1.1: one row per issued refresh token. Only the SHA-256 hash is stored.
+/// Rotation revokes the row and issues a new one; replaying a revoked token
+/// revokes every live token for that account.
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  issuedAt  DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+  userAgent String?
+
+  @@index([userId])
+  @@index([expiresAt])
+}

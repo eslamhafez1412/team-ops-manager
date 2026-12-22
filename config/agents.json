@@ -1,0 +1,65 @@
+{
+  "version": 1,
+  "agents": [
+    {
+      "id": "coordinator",
+      "name": "Coordinator",
+      "role": "general_supervisor_and_coordinator",
+      "department": "office_coordination",
+      "provider": "openai",
+      "status": "planned",
+      "capabilities": ["task_routing", "status_followup", "coordination"],
+      "requires_owner_approval_for_external_actions": true
+    },
+    {
+      "id": "planner",
+      "name": "Planner",
+      "role": "creative_growth_partner",
+      "department": "strategy",
+      "provider": "anthropic",
+      "status": "planned",
+      "capabilities": ["ideation", "strategy", "growth_planning"],
+      "requires_owner_approval_for_external_actions": true
+    },
+    {
+      "id": "researcher",
+      "name": "Researcher",
+      "role": "creative_growth_partner",
+      "department": "strategy",
+      "provider": "google",
+      "status": "planned",
+      "capabilities": ["research_support", "analysis"],
+      "requires_owner_approval_for_external_actions": true
+    },
+    {
+      "id": "writer",
+      "name": "Writer",
+      "role": "content_and_media",
+      "department": "content",
+      "provider": "anthropic",
+      "status": "planned",
+      "capabilities": ["content_planning", "content_production"],
+      "requires_owner_approval_for_external_actions": true
+    },
+    {
+      "id": "media-producer",
+      "name": "Media producer",
+      "role": "content_and_media",
+      "department": "media",
+      "provider": "external",
+      "status": "planned",
+      "capabilities": ["media_support"],
+      "requires_owner_approval_for_external_actions": true
+    },
+    {
+      "id": "ops",
+      "name": "Operations",
+      "role": "operations",
+      "department": "operations",
+      "provider": "external",
+      "status": "planned",
+      "capabilities": ["process_documentation", "operational_planning"],
+      "requires_owner_approval_for_external_actions": true
+    }
+  ]
+}

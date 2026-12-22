@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "departments": [
+    {
+      "id": "strategy",
+      "name_ar": "الاستراتيجية والنمو",
+      "lead_agents": ["planner", "researcher"],
+      "responsibilities": ["العصف الذهني", "التخطيط", "تحليل الخيارات"]
+    },
+    {
+      "id": "content",
+      "name_ar": "المحتوى",
+      "lead_agents": ["writer"],
+      "responsibilities": ["تخطيط المحتوى", "إعداد النصوص", "مراجعة المحتوى"]
+    },
+    {
+      "id": "media",
+      "name_ar": "الميديا",
+      "lead_agents": ["media-producer"],
+      "responsibilities": ["التصورات البصرية", "إنتاج الوسائط"]
+    },
+    {
+      "id": "operations",
+      "name_ar": "التشغيل",
+      "lead_agents": ["ops"],
+      "responsibilities": ["توثيق الإجراءات", "متابعة التشغيل", "رصد العوائق"]
+    },
+    {
+      "id": "office_coordination",
+      "name_ar": "تنسيق المكتب",
+      "lead_agents": ["coordinator"],
+      "responsibilities": ["توزيع المهام", "متابعة الحالات", "رفع ما يحتاج قرار المالك"]
+    }
+  ]
+}

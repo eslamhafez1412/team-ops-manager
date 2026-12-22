@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<title>التطبيق — فريق العمل</title>
+<style>
+  :root{--bg:#0b1220;--card:#131c2e;--line:#243049;--text:#e8eefc;--muted:#93a2bd;--accent:#3b82f6;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;line-height:1.6}
+  .wrap{max-width:760px;margin:0 auto;padding:20px 16px 64px}
+  h1{font-size:20px;margin:0 0 4px}
+  h2{font-size:16px;margin:24px 0 10px;color:var(--muted);font-weight:600}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 20px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
+  label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+  input{width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:#0e1728;color:var(--text);font-size:16px}
+  input:focus{outline:2px solid var(--accent);outline-offset:1px}
+  button{width:100%;padding:14px;border-radius:11px;border:0;background:var(--accent);color:#fff;font-size:16px;font-weight:600;margin-top:16px}
+  button:disabled{opacity:.6}
+  button.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .err{color:#fecaca;background:#3f1d1d;border:1px solid #7f1d1d;padding:10px 12px;border-radius:10px;font-size:14px;margin-top:14px;display:none}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .pill{font-size:12px;padding:3px 9px;border-radius:999px;background:#1e293b;color:var(--muted);white-space:nowrap}
+  .pill.ok{background:#14321f;color:#86efac}.pill.warn{background:#3a2c10;color:#fcd34d}.pill.bad{background:#3a1717;color:#fca5a5}
+  .tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;-webkit-overflow-scrolling:touch}
+  .tab{flex:0 0 auto;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:#0e1728;color:var(--muted);font-size:14px}
+  .tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .item{padding:12px 0;border-bottom:1px solid var(--line)}
+  .item:last-child{border-bottom:0}
+  .item .t{font-size:15px}
+  .item .m{font-size:12.5px;color:var(--muted);margin-top:2px}
+  .empty{color:var(--muted);font-size:14px;padding:8px 0}
+  .hidden{display:none!important}
+  .foot{margin-top:26px;text-align:center;color:#64748b;font-size:12px}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <section id="view-login">
+    <h1>التطبيق — فريق العمل</h1>
+    <p class="sub">سجّل الدخول بحسابك في المنصة.</p>
+    <div class="card">
+      <form id="login-form">
+        <label for="email">البريد الإلكتروني</label>
+        <input id="email" type="email" autocomplete="username" required>
+        <label for="password">كلمة السر</label>
+        <input id="password" type="password" autocomplete="current-password" required>
+        <button id="login-btn" type="submit">دخول</button>
+        <div id="login-error" class="err"></div>
+      </form>
+    </div>
+  </section>
+
+  <section id="view-app" class="hidden">
+    <div class="row">
+      <div>
+        <h1 id="hello">التطبيق</h1>
+        <p class="sub" id="who"></p>
+      </div>
+      <button class="ghost" id="logout" style="width:auto;padding:9px 14px;margin:0;font-size:14px">خروج</button>
+    </div>
+
+    <div class="tabs" id="tabs">
+      <button class="tab on" data-tab="tasks">المهام</button>
+      <button class="tab" data-tab="approvals">الموافقات <span id="badge"></span></button>
+      <button class="tab" data-tab="agents">الوكلاء</button>
+      <button class="tab" data-tab="departments">الأقسام</button>
+      <button class="tab" data-tab="account">حسابي</button>
+    </div>
+
+    <div id="panel-tasks" class="card"><div class="empty">…</div></div>
+    <div id="panel-approvals" class="card hidden"><div class="empty">…</div></div>
+    <div id="panel-agents" class="card hidden"><div class="empty">…</div></div>
+    <div id="panel-departments" class="card hidden"><div class="empty">…</div></div>
+    <div id="panel-account" class="card hidden">
+      <h2 style="margin-top:0">تغيير كلمة السر</h2>
+      <form id="pw-form">
+        <label for="cur">كلمة السر الحالية</label>
+        <input id="cur" type="password" autocomplete="current-password" required>
+        <label for="nw">كلمة السر الجديدة (10 أحرف على الأقل، فيها حرف ورقم)</label>
+        <input id="nw" type="password" autocomplete="new-password" required>
+        <button id="pw-btn" type="submit">حفظ</button>
+        <div id="pw-msg" class="err"></div>
+      </form>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var KEY = "team-ops-manager-token";
+  var state = { token: localStorage.getItem(KEY), user: null, tab: "tasks" };
+
+  function $(id) { return document.getElementById(id); }
+  function show(el, on) { el.classList.toggle("hidden", !on); }
+  function fail(el, message) { el.textContent = message; el.style.display = "block"; }
+  function clear(el) { el.textContent = ""; el.style.display = "none"; }
+
+  function api(path, options) {
+    options = options || {};
+    var headers = { "content-type": "application/json" };
+    if (state.token) headers.authorization = "Bearer " + state.token;
+    return fetch(path, {
+      method: options.method || "GET",
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined
+    }).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (body) {
+        if (response.status === 401 && path !== "/api/v1/auth/login") { signOut(); throw new Error("انتهت الجلسة، سجّل الدخول تاني."); }
+        if (!response.ok) throw new Error(body.error || ("HTTP " + response.status));
+        return body;
+      });
+    });
+  }
+
+  function signOut() {
+    state.token = null; state.user = null;
+    localStorage.removeItem(KEY);
+    show($("view-app"), false); show($("view-login"), true);
+  }
+
+  function item(title, meta, pill) {
+    var row = document.createElement("div");
+    row.className = "item";
+    var top = document.createElement("div");
+    top.className = "row";
+    var name = document.createElement("div");
+    name.className = "t"; name.textContent = title;
+    top.appendChild(name);
+    if (pill) {
+      var badge = document.createElement("span");
+      badge.className = "pill " + (pill.tone || "");
+      badge.textContent = pill.text;
+      top.appendChild(badge);
+    }
+    row.appendChild(top);
+    if (meta) {
+      var m = document.createElement("div");
+      m.className = "m"; m.textContent = meta;
+      row.appendChild(m);
+    }
+    return row;
+  }
+
+  function render(panel, nodes, emptyText) {
+    panel.innerHTML = "";
+    if (!nodes.length) {
+      var e = document.createElement("div");
+      e.className = "empty"; e.textContent = emptyText;
+      panel.appendChild(e);
+      return;
+    }
+    nodes.forEach(function (node) { panel.appendChild(node); });
+  }
+
+  var STATUS = { NEW: "جديدة", IN_PROGRESS: "جارية", BLOCKED: "متعطلة", COMPLETED: "خلصت", ARCHIVED: "مؤرشفة" };
+
+  function loadTasks() {
+    return api("/api/v1/tasks").then(function (data) {
+      render($("panel-tasks"), (data.tasks || []).map(function (task) {
+        return item(task.title, (task.departmentId || "") + (task.dueAt ? " · " + String(task.dueAt).slice(0, 10) : ""),
+          { text: STATUS[task.status] || task.status, tone: task.status === "COMPLETED" ? "ok" : task.status === "BLOCKED" ? "bad" : "warn" });
+      }), "مفيش مهام ظاهرة لحسابك.");
+    });
+  }
+
+  function loadApprovals() {
+    return api("/api/v1/approvals").then(function (data) {
+      var pending = data.pendingCount || 0;
+      $("badge").textContent = pending ? "(" + pending + ")" : "";
+      render($("panel-approvals"), (data.approvals || []).map(function (approval) {
+        return item("طلب موافقة — " + (approval.status || ""), approval.taskId ? "المهمة: " + approval.taskId : "",
+          { text: approval.status || "", tone: approval.status === "PENDING" ? "warn" : "ok" });
+      }), "مفيش طلبات موافقة.");
+    });
+  }
+
+  function loadAgents() {
+    return api("/api/v1/agents").then(function (data) {
+      render($("panel-agents"), (data.agents || []).map(function (agent) {
+        return item(agent.name, (agent.role || "") + " · " + ((agent.department && agent.department.nameAr) || ""),
+          { text: agent.status || "", tone: agent.status === "CONNECTED" ? "ok" : "" });
+      }), "مفيش وكلاء.");
+    });
+  }
+
+  function loadDepartments() {
+    return api("/api/v1/departments").then(function (data) {
+      render($("panel-departments"), (data.departments || []).map(function (department) {
+        return item(department.nameAr, (department.agents || []).length + " وكيل", null);
+      }), "مفيش أقسام.");
+    });
+  }
+
+  function openTab(tab) {
+    state.tab = tab;
+    Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (node) {
+      node.classList.toggle("on", node.dataset.tab === tab);
+    });
+    ["tasks", "approvals", "agents", "departments", "account"].forEach(function (name) {
+      show($("panel-" + name), name === tab);
+    });
+    var loaders = { tasks: loadTasks, approvals: loadApprovals, agents: loadAgents, departments: loadDepartments };
+    if (loaders[tab]) loaders[tab]().catch(function (error) { render($("panel-" + tab), [], error.message); });
+  }
+
+  function enterApp(user) {
+    state.user = user;
+    show($("view-login"), false); show($("view-app"), true);
+    $("hello").textContent = "أهلًا " + (user.displayName || "");
+    $("who").textContent = user.email + " · " + user.role;
+    openTab("tasks");
+  }
+
+  $("login-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    clear($("login-error"));
+    $("login-btn").disabled = true;
+    api("/api/v1/auth/login", { method: "POST", body: { email: $("email").value.trim(), password: $("password").value } })
+      .then(function (data) {
+        state.token = data.token;
+        localStorage.setItem(KEY, data.token);
+        $("password").value = "";
+        return data.user ? data.user : api("/api/v1/me").then(function (me) { return me.user; });
+      })
+      .then(enterApp)
+      .catch(function (error) { fail($("login-error"), error.message); })
+      .finally(function () { $("login-btn").disabled = false; });
+  });
+
+  $("logout").addEventListener("click", signOut);
+
+  Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (node) {
+    node.addEventListener("click", function () { openTab(node.dataset.tab); });
+  });
+
+  $("pw-form").addEventListener("submit", function (event) {
+    event.preventDefault();
+    clear($("pw-msg"));
+    $("pw-btn").disabled = true;
+    api("/api/v1/auth/change-password", { method: "POST", body: { currentPassword: $("cur").value, newPassword: $("nw").value } })
+      .then(function (data) {
+        if (data.token) { state.token = data.token; localStorage.setItem(KEY, data.token); }
+        $("cur").value = ""; $("nw").value = "";
+        $("pw-msg").textContent = "اتغيرت. أي جلسة قديمة اتقفلت.";
+        $("pw-msg").style.display = "block";
+        $("pw-msg").style.background = "#14321f"; $("pw-msg").style.borderColor = "#166534"; $("pw-msg").style.color = "#86efac";
+      })
+      .catch(function (error) { fail($("pw-msg"), error.message); })
+      .finally(function () { $("pw-btn").disabled = false; });
+  });
+
+  if (state.token) {
+    api("/api/v1/me").then(function (data) { enterApp(data.user); }).catch(function () { signOut(); });
+  }
+})();
+</script>
+</body>
+</html>

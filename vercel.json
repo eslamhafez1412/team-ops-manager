@@ -1,0 +1,25 @@
+{
+  "buildCommand": "npm run build",
+  "framework": null,
+  "rewrites": [
+    {
+      "source": "/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/app-update.json",
+      "destination": "/api/update-manifest"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/download/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
+}

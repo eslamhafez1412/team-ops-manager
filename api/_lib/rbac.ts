@@ -1,0 +1,110 @@
+import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { prisma } from "./db.js";
+import { requestIdOf } from "./http.js";
+
+/**
+ * Phase 1.2: one central place that answers "may this role do this?".
+ *
+ * Every route asks for a named permission instead of re-testing a role inline, so
+ * the whole matrix is readable in one table and a route can never be left ungated
+ * by accident. A refusal is written to the audit log (best effort: a failed audit
+ * write never turns a 403 into a 500).
+ *
+ * The four gates below are written exactly as the plan states them:
+ *   /api/v1/users        -> owner only
+ *   /api/v1/audit        -> owner or auditor
+ *   /api/v1/departments  -> owner or department_manager
+ *   /api/v1/agents       -> owner or manager
+ * Everything the plan does not name keeps the access it already had.
+ */
+export const ROLES = ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"] as const;
+export type Role = typeof ROLES[number];
+
+export type Permission =
+  | "me.read"
+  | "users.read"
+  | "users.manage"
+  | "audit.read"
+  | "departments.read"
+  | "departments.manage"
+  | "agents.read"
+  | "agents.manage"
+  | "tasks.read"
+  | "tasks.manage"
+  | "tasks.archive"
+  | "approvals.read"
+  | "approvals.request"
+  | "approvals.decide"
+  | "directory.read"
+  | "directory.sync";
+
+export const PERMISSION_MATRIX: Readonly<Record<Permission, readonly Role[]>> = Object.freeze({
+  "me.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
+  "users.read": ["OWNER"],
+  "users.manage": ["OWNER"],
+  "audit.read": ["OWNER", "AUDITOR"],
+  "departments.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
+  "departments.manage": ["OWNER", "DEPARTMENT_MANAGER"],
+  "agents.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
+  "agents.manage": ["OWNER", "MANAGER"],
+  "tasks.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
+  "tasks.manage": ["OWNER", "COORDINATOR"],
+  "tasks.archive": ["OWNER"],
+  "approvals.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
+  "approvals.request": ["OWNER", "COORDINATOR"],
+  "approvals.decide": ["OWNER"],
+  "directory.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
+  "directory.sync": ["OWNER", "COORDINATOR"]
+});
+
+export function isRole(value: string): value is Role {
+  return (ROLES as readonly string[]).includes(value);
+}
+
+export function can(role: string, permission: Permission): boolean {
+  const allowed = PERMISSION_MATRIX[permission];
+  return (allowed as readonly string[]).includes(role);
+}
+
+async function recordDenial(
+  user: { id: string; role: string },
+  permission: Permission,
+  req: VercelRequest
+): Promise<void> {
+  try {
+    await prisma.auditEvent.create({
+      data: {
+        actorId: user.id,
+        action: "authz.denied",
+        entityType: "route",
+        entityId: typeof req.url === "string" ? req.url.split("?")[0]!.slice(0, 200) : "unknown",
+        details: {
+          permission,
+          role: user.role,
+          method: req.method ?? "UNKNOWN",
+          path: typeof req.url === "string" ? req.url.slice(0, 300) : null
+        }
+      }
+    });
+  } catch {
+    // The refusal stands even when the audit write fails.
+  }
+}
+
+/**
+ * Returns true when the caller holds the permission. Otherwise it answers 403 and
+ * records the attempt, and the route must return immediately.
+ */
+export async function requirePermission(
+  req: VercelRequest,
+  res: VercelResponse,
+  user: { id: string; role: string },
+  permission: Permission,
+  message = "This account is not allowed to do that."
+): Promise<boolean> {
+  if (can(user.role, permission)) return true;
+  await recordDenial(user, permission, req);
+  const requestId = requestIdOf(req);
+  res.status(403).json({ code: "FORBIDDEN", message, error: message, permission, requestId });
+  return false;
+}
