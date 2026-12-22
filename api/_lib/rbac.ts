@@ -35,7 +35,9 @@ export type Permission =
   | "users.manage"
   | "audit.read"
   | "departments.read"
-  | "departments.manage"
+  | "departments.create"
+  | "departments.update"
+  | "departments.delete"
   | "agents.read"
   | "agents.manage"
   | "tasks.read"
@@ -61,7 +63,12 @@ export const PERMISSION_MATRIX: Readonly<Record<Permission, readonly Role[]>> = 
     "DEPARTMENT_MANAGER",
     "MANAGER"
   ],
-  "departments.manage": ["OWNER", "DEPARTMENT_MANAGER"],
+  // Creating and deleting a department changes the shape of the organization, which is
+  // the owner's call. A department manager edits the one department they manage, and the
+  // route refuses any other id.
+  "departments.create": ["OWNER"],
+  "departments.delete": ["OWNER"],
+  "departments.update": ["OWNER", "DEPARTMENT_MANAGER"],
   "agents.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
   "agents.manage": ["OWNER", "MANAGER"],
   "tasks.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],

@@ -8,6 +8,7 @@ import type {
 } from "../../../src/core/types.js";
 import { conflict, notFound, forbidden } from "../http.js";
 import { updateApprovalWithVersion } from "../concurrency.js";
+import { taskScopeWhere } from "../task-scope.js";
 
 /**
  * Phase 2.1: approval rules live here. The route never touches Prisma.
@@ -47,14 +48,28 @@ function toCoreApproval(row: StoredApproval): CoreApproval {
 
 export interface ApprovalActor {
   id: string;
+  role: string;
+  departmentId: string | null;
   isOwner: boolean;
   canCoordinate: boolean;
 }
 
+/** A finished or archived task takes no new approvals, and none can be decided. */
+function assertOpen(task: { status: string; archivedAt: Date | null }): void {
+  if (task.archivedAt) throw conflict("This task is archived; it takes no approval.", "TASK_ARCHIVED");
+  if (task.status === "COMPLETED") {
+    throw conflict("This task is already completed; it takes no approval.", "TASK_COMPLETED");
+  }
+}
+
 export const approvalService = {
   async list(actor: ApprovalActor, taskId: string, page = { take: 50, skip: 0 }) {
-    const where: Prisma.ApprovalRequestWhereInput = taskId ? { taskId } : {};
-    if (!actor.canCoordinate) where.task = { assignedUserId: actor.id };
+    // The same rule that scopes the task list scopes the requests about those tasks:
+    // an auditor sees every request, a department manager sees their department's, and
+    // a member sees the requests on their own work. Reading does not grant deciding.
+    const where: Prisma.ApprovalRequestWhereInput = taskId
+      ? { taskId, task: taskScopeWhere(actor) }
+      : { task: taskScopeWhere(actor) };
     const [approvals, pendingCount] = await Promise.all([
       approvalRepository.list(where, page.take, page.skip),
       approvalRepository.countPending(where)
@@ -65,6 +80,7 @@ export const approvalService = {
   async request(actor: ApprovalActor, input: { taskId: string; reason: string }) {
     const task = await approvalRepository.taskExists(input.taskId);
     if (!task) throw notFound("Task not found.");
+    assertOpen(task);
     const existing = await approvalRepository.pendingForTask(input.taskId);
     if (existing) throw conflict("This task already has a pending approval request.");
 
@@ -98,6 +114,12 @@ export const approvalService = {
     const before = await approvalRepository.findById(id);
     if (!before) throw notFound("Approval request not found.");
     const stored = before as unknown as StoredApproval;
+
+    // The task may have finished between the request and the decision; a decision on a
+    // closed task would change nothing and would look like it had.
+    const task = await approvalRepository.taskExists(stored.taskId);
+    if (!task) throw notFound("Task not found.");
+    assertOpen(task);
 
     if (input.version !== undefined && input.version !== stored.version) {
       throw conflict(

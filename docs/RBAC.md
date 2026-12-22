@@ -16,7 +16,9 @@ audit write itself fails the refusal still stands.
 | `POST/PATCH/DELETE /api/v1/users` | `users.manage` | OWNER |
 | `GET /api/v1/audit` | `audit.read` | OWNER, AUDITOR |
 | `GET /api/v1/departments` | `departments.read` | every role |
-| `POST/PATCH/DELETE /api/v1/departments` | `departments.manage` | OWNER, DEPARTMENT_MANAGER |
+| `POST /api/v1/departments` | `departments.create` | OWNER |
+| `PATCH /api/v1/departments` | `departments.update` | OWNER, DEPARTMENT_MANAGER (own department only) |
+| `DELETE /api/v1/departments` | `departments.delete` | OWNER |
 | `GET /api/v1/agents` | `agents.read` | every role |
 | `POST/PATCH/DELETE /api/v1/agents` | `agents.manage` | OWNER, MANAGER |
 | `GET /api/v1/tasks` | `tasks.read` | every role (a non-manager only sees their own tasks) |
@@ -35,7 +37,7 @@ audit write itself fails the refusal still stands.
 | --- | --- | --- |
 | `/api/v1/users` | `users.read`, `users.manage` | OWNER |
 | `/api/v1/audit` | `audit.read` | OWNER, AUDITOR |
-| `/api/v1/departments` | `departments.manage` | OWNER, DEPARTMENT_MANAGER |
+| `/api/v1/departments` | `departments.create`, `departments.update`, `departments.delete` | OWNER (create/delete); OWNER and the manager of that department (update) |
 | `/api/v1/agents` | `agents.manage` | OWNER, MANAGER |
 
 `AUDITOR`, `DEPARTMENT_MANAGER` and `MANAGER` were added to the `UserRole` enum
@@ -91,6 +93,17 @@ Rules that follow from the table:
   `tasks.archive`, deriving the owner flag from that permission would have handed them the
   owner-only rules (acceptance criteria, evidence, approval transitions). `api/v1/tasks.ts`
   now asks `isOwner(user.role)`.
+- **A department manager edits one department, not the organization.** `PATCH
+  /api/v1/departments?id=…` is refused with `404 Department not found.` when the id is not
+  the manager's own department, so the answer does not confirm that another department
+  exists. Creating and deleting departments is the owner's, because both change the shape
+  of the organization rather than its contents.
+- **Approvals are read through the same rule as tasks.** A reader who cannot see a task
+  cannot see the requests made about it; reading a request grants nothing, and deciding is
+  still OWNER only.
+- **A finished task takes no approval.** Requesting one on a `COMPLETED` or archived task
+  answers `409`, and the decision re-checks the task state, so a decision cannot land on a
+  task that closed while it was pending.
 - **The manager's department is set on the account**: `POST /api/v1/users` and
   `PATCH /api/v1/users?id=…` accept `departmentId` (it must be an active department, and
   `null` clears it). An account with no department manages nothing.

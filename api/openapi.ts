@@ -201,23 +201,27 @@ export const spec = {
         responses: { "200": { description: "events" }, "403": { description: "not allowed" } }
       }
     }),
-    "/api/v1/departments": path("Departments", "departments.manage", {
-      get: { summary: "List departments", responses: { "200": { description: "departments" } } },
-      post: {
-        summary: "Create a department",
-        responses: { "201": { description: "created" }, "400": { description: "invalid body" } }
-      },
-      patch: {
-        summary: "Update a department",
-        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "updated" } }
-      },
-      delete: {
-        summary: "Archive a department",
-        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
-        responses: { "200": { description: "archived" } }
+    "/api/v1/departments": path(
+      "Departments",
+      "departments.read for GET, departments.create/update/delete for writes",
+      {
+        get: { summary: "List departments", responses: { "200": { description: "departments" } } },
+        post: {
+          summary: "Create a department",
+          responses: { "201": { description: "created" }, "400": { description: "invalid body" } }
+        },
+        patch: {
+          summary: "Update a department",
+          parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "updated" } }
+        },
+        delete: {
+          summary: "Archive a department",
+          parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+          responses: { "200": { description: "archived" } }
+        }
       }
-    }),
+    ),
     "/api/v1/agents": path("Agents", "agents.manage", {
       get: {
         summary: "List agents",

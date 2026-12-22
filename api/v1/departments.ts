@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { departmentRepository } from "../_lib/repositories/department-repository.js";
 import { isOwner, requireUser } from "../_lib/auth.js";
 import { requirePermission } from "../_lib/rbac.js";
-import { ApiError, withRequest } from "../_lib/http.js";
+import { ApiError, notFound, withRequest } from "../_lib/http.js";
 import { parse } from "../_lib/validate.js";
 import { createDepartmentSchema, updateDepartmentSchema } from "../_lib/schemas.js";
 
@@ -32,16 +32,26 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ departments });
     }
 
-    if (
-      !(await requirePermission(
-        req,
-        res,
-        user,
-        "departments.manage",
-        "Only the owner or a department manager can change the organization structure."
-      ))
-    )
-      return;
+    const permission =
+      req.method === "POST"
+        ? ("departments.create" as const)
+        : req.method === "DELETE"
+          ? ("departments.delete" as const)
+          : ("departments.update" as const);
+    const refusal =
+      permission === "departments.create"
+        ? "Only the owner can create a department."
+        : permission === "departments.delete"
+          ? "Only the owner can delete a department."
+          : "Only the owner or the department manager of that department can change it.";
+    if (!(await requirePermission(req, res, user, permission, refusal))) return;
+
+    // A department manager edits their own department and nothing else. 404 rather than
+    // 403, so the answer does not confirm that another department exists.
+    if (permission === "departments.update" && !isOwner(user.role)) {
+      const target = getId(req.query.id);
+      if (!target || target !== user.departmentId) throw notFound("Department not found.");
+    }
 
     const body = readBody(req.body);
     if (!body) return res.status(400).json({ error: "A JSON object body is required." });

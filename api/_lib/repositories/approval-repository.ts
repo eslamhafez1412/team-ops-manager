@@ -26,6 +26,9 @@ export const approvalRepository = {
   },
 
   taskExists(taskId: string) {
-    return prisma.task.findUnique({ where: { id: taskId }, select: { id: true } });
+    return prisma.task.findUnique({
+      where: { id: taskId },
+      select: { id: true, status: true, archivedAt: true }
+    });
   }
 };
