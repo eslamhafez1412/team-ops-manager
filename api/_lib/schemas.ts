@@ -13,9 +13,19 @@ export const refreshSchema = z.object({
   refreshToken: z.string().trim().min(10).max(500)
 });
 
+/**
+ * One policy for a new password, wherever it is set: at least 10 characters, with a
+ * letter and a digit. Creating an account starts lower (8 characters, see
+ * createUserSchema) because an owner creates it for someone else to change.
+ */
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(200),
-  newPassword: z.string().min(10).max(200)
+  newPassword: z
+    .string()
+    .min(10)
+    .max(200)
+    .refine((value) => /[A-Za-z]/.test(value), { message: "Password needs a letter." })
+    .refine((value) => /[0-9]/.test(value), { message: "Password needs a digit." })
 });
 
 const statusEnum = z.enum(["NEW", "IN_PROGRESS", "REVIEW", "COMPLETED", "BLOCKED"]);

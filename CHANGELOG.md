@@ -1,0 +1,62 @@
+# Changelog
+
+Every release lists what changed and why. Versions follow the tags in this repository.
+
+## v1.0.2
+
+### Security
+
+- **Sign-out clears the device.** The cache of tasks, agents and the directory snapshot,
+  and the queue of changes made offline, are deleted on sign-out. The next account on the
+  phone does not inherit the previous one's tasks and does not replay its queued changes.
+  Unsynced changes are lost with them, which is the trade-off that makes the second
+  account safe.
+- **A refresh that was already running cannot write after sign-out.** The session carries a
+  generation number; work that started before the sign-out drops its result instead of
+  putting the previous account's data back into the cache.
+- **The background sync renews its own session.** It used to read only the access token,
+  so an expired token produced a `401` it treated as a refusal and the queued change was
+  marked as a conflict. It now loads the refresh token, renews, and a `401` it cannot
+  recover leaves the queue untouched.
+- **The rate limiter stops trusting `X-Forwarded-For`.** The header is written by the
+  caller, so a client could change it on every request and never reach the limit. The key
+  is the connection's own address; `TRUST_PROXY=true` switches it to the first hop behind a
+  proxy that sets the header.
+- **The lockout counter restarts when a lock expires**, and `429 LOCKED` is only returned
+  to a caller who supplied the correct password. A locked account answers the same generic
+  `401` as a wrong password to anyone else, so the response no longer says whether an
+  account exists.
+- **Update downloads are verified.** The manifest carries the SHA-256 of the APK; a file
+  that does not match is deleted before the installer ever sees it.
+- **One password policy.** A new password needs 10 characters with a letter and a digit;
+  creating an account starts at 8 characters.
+
+### Added
+
+- `TRUST_PROXY` in the environment table, and `UPDATE_APK_SHA256` in `.env.example`.
+- `npm run dev` serves the web UI at `http://localhost:3000` (and `/login`); the service
+  descriptor moved to `/api`.
+- `-Papp.apiBaseUrl=…` overrides the Android API base URL at build time.
+- Tests for each of the fixes above, on both sides: the API schema and lockout rules, the
+  rate limiter's key, the session guard, and the download hash.
+
+### Changed
+
+- Node 22 is the minimum (`engines`, and the README badge).
+- `package.json` 1.0.2; Android `versionName` 1.0.2, `versionCode` 2.
+
+## v1.0.1
+
+- Refusal messages name the roles the permission matrix actually grants, in every route.
+- `tests/refusal-messages.test.mjs` holds each message to `PERMISSION_MATRIX`.
+- `tests/create-task.test.mjs` pins the assignment rule: a person, an agent, both, or no
+  task at all.
+- CI actions moved to the Node 24 runtime: `checkout@v7`, `setup-node@v7`,
+  `upload-artifact@v7`, `setup-java@v6`, `gradle/actions/setup-gradle@v5` (v5 stays because
+  v6 relicenses its caching component).
+
+## v1.0.0
+
+The first tagged release: departments and agents, tasks with one owner and optimistic
+versioning, approvals, an audit trail, one permission matrix, an offline Android client,
+and a read-only directory mirror.

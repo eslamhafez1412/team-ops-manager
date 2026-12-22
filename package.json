@@ -14,7 +14,7 @@
     "url": "https://github.com/eslamhafez1412/team-ops-manager/issues"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "scripts": {
     "build": "prisma generate && tsc -p tsconfig.json",

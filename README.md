@@ -5,7 +5,7 @@
 [![Core checks](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml)
 [![Android CI](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](package.json)
+[![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
 A small self-hosted operations manager for a team that mixes people and AI agents: departments, tasks with exactly one owner, approvals, an audit trail, a permission matrix, and an Android app that keeps working offline.
 
@@ -49,6 +49,12 @@ flowchart TB
 ```
 
 Four layers: a client that never touches the database, an HTTP layer that only knows about requests, an authorization layer that runs before any handler, and domain services that own the rules.
+
+Sign-in is locked after five wrong passwords for 15 minutes. A locked account answers the
+same generic `401` as a wrong password to anyone who does not already know the password;
+only a caller who supplies the correct one is told `429 LOCKED`. When the lock expires the
+counter starts over, so one more mistake does not lock the account again. The burst
+limiter in front of it keys on the connection's address, not on `X-Forwarded-For`.
 
 ## Authentication flow
 
@@ -110,6 +116,11 @@ sequenceDiagram
 ```
 
 The device is a cache with a queue, never the source of authority: permissions are checked on the server for every request, and the app shows the server's answer once it arrives.
+
+**Signing out deletes the cache and the queue.** Changes that have not synced yet are lost
+with them, on purpose: the next account on the phone must not inherit the previous
+account's tasks, and it must not replay its queued changes as its own. Sync before you sign
+out if a change matters.
 
 ## Screenshots
 
@@ -243,7 +254,7 @@ half-working. These are the messages you are most likely to meet.
 | `npm test` skips the integration suites | They need a running deployment: set `API_BASE_URL`, `API_OWNER_EMAIL` and `API_OWNER_PASSWORD`. |
 | Vercel: `No more than 12 Serverless Functions on Hobby` | `api/` holds more route files than the plan allows. Route everything through one function (an Express app as a single handler) or use another host. |
 | Android: `SDK location not found` | Set `ANDROID_HOME`, or add `sdk.dir=...` to `android/local.properties` (git-ignored). |
-| Android app never loads / "connection refused" | `API_BASE_URL` in `android/app/build.gradle.kts` still points at the example host. Point it at your API. |
+| Android app never loads / "connection refused" | `API_BASE_URL` still points at the example host. Build with `-Papp.apiBaseUrl=http://<your-host>:3000` (the property `android/app/build.gradle.kts` reads) or change the default there. |
 | `/app-update.json` answers `503` | `UPDATE_VERSION_CODE`, `UPDATE_VERSION_NAME` and `UPDATE_APK_FILE` are not set for that environment. |
 | `/api/v1/*` answers `404` behind a serverless router | The catch-all route is not wired. Map `/api/:path*` to the single function (see `vercel.json`). |
 

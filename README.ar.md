@@ -5,7 +5,7 @@
 [![Core checks](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml)
 [![Android CI](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](package.json)
+[![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
 منجر عمليات صغير تستضيفه بنفسك لفريق فيه ناس ووكلاء ذكاء اصطناعي: أقسام، مهام لكل واحدة مسؤول واحد، موافقات، سجل تدقيق، مصفوفة صلاحيات، وتطبيق أندرويد بيشتغل من غير نت.
 
@@ -49,6 +49,8 @@ flowchart TB
 ```
 
 أربع طبقات: عميل عمره ما يلمس قاعدة البيانات، طبقة HTTP بتعرف الطلبات بس، طبقة صلاحيات بتشتغل قبل أي handler، وخدمات مجال بتملك القواعد.
+
+الدخول بيتقفل ١٥ دقيقة بعد ٥ كلمات سر غلط. الحساب المقفول بيرد نفس الـ`401` العام لأي حد ما يعرفش كلمة السر، واللي بيدخل كلمة السر الصح بس هو اللي بيشوف `429 LOCKED`. ولما القفل ينتهي العدّاد يبدأ من الأول، فأول غلطة بعده ما بتقفلش الحساب تاني. والـrate limiter اللي قدامه بيعتمد على عنوان الاتصال نفسه، مش على `X-Forwarded-For`.
 
 ## تدفق المصادقة
 
@@ -111,6 +113,8 @@ sequenceDiagram
 
 الجهاز كاش وطابور، ومش مصدر الصلاحية: السيرفر بيراجع كل طلب، والتطبيق بيعرض رد السيرفر أول ما يوصل.
 
+**تسجيل الخروج بيمسح الكاش والطابور.** التعديلات اللي لسه ما اتزامنتش بتتمسح معاهم، وده مقصود: اللي بيدخل بعده على نفس الموبايل ما يشوفش مهام اللي قبله، وما يتنفذش تعديلاته المعلّقة باسمه. زامن قبل ما تخرج لو في تعديل مهم.
+
 ## صور الشاشات
 
 <p align="center">
@@ -170,6 +174,7 @@ npm run format:check # Prettier
 | `OWNER_EMAIL` / `OWNER_DISPLAY_NAME` / `OWNER_PASSWORD` | إنشاء أول مالك مرة واحدة |
 | `APP_BASE_URL` | العنوان العام اللي بيستخدمه manifest التحديث |
 | `PORT` / `APP_ENV` / `LOG_LEVEL` | إعدادات تشغيل |
+| `TRUST_PROXY` | `true` ورا reverse proxy موثوق بيحدد `X-Forwarded-For`، عشان الـrate limiter يحسب على عنوان العميل. الافتراضي false: الهيدر قيمته بيكتبها اللي بيبعت. |
 | `DIRECTORY_BASE_URL` / `DIRECTORY_INTEGRATION_KEY` | كونكتور الدليل: مصدر الـsnapshot |
 | `DIRECTORY_SYNC_PASSWORD` / `DIRECTORY_SYNC_DATABASE_URL` | بيانات الدور المحدود اللي بيملك جداول المرآة |
 | `DIRECTORY_PRIVATE_AGENTS` / `AVATAR_TOKEN_SECRET` / `INIT_TOKEN` | أعضاء خاصين، روابط صور موقعة، وحاجز مهاجرة مرة واحدة |
@@ -241,7 +246,7 @@ docs/           المعمارية، المصادقة، الصلاحيات، ق�
 | `npm test` بيتخطى اختبارات التكامل | محتاجة نشر شغال: ظبط `API_BASE_URL` و `API_OWNER_EMAIL` و `API_OWNER_PASSWORD`. |
 | Vercel: `No more than 12 Serverless Functions on Hobby` | مجلد `api/` فيه ملفات مسارات أكتر من حدود الخطة. وجّه كل الطلبات لفنكشن واحد (تطبيق Express كـhandler واحد) أو استخدم استضافة تانية. |
 | أندرويد: `SDK location not found` | ظبط `ANDROID_HOME`، أو ضيف `sdk.dir=...` في `android/local.properties` (متجاهَل في git). |
-| التطبيق مش بيفتح خالص / `connection refused` | `API_BASE_URL` في `android/app/build.gradle.kts` لسه على هوست المثال. وجّهه للـAPI بتاعك. |
+| التطبيق مش بيفتح خالص / `connection refused` | `API_BASE_URL` لسه على هوست المثال. ابني بـ`-Papp.apiBaseUrl=http://<your-host>:3000` (دي الخاصية اللي `android/app/build.gradle.kts` بيقراها) أو غيّر القيمة الافتراضية هناك. |
 | `/app-update.json` بيرجّع `503` | `UPDATE_VERSION_CODE` و `UPDATE_VERSION_NAME` و `UPDATE_APK_FILE` مش مضبوطين في البيئة دي. |
 | مسارات `/api/v1/*` بترجّع `404` ورا راوتر سيرفرليس | مسار الـcatch-all مش موصول. وجّه `/api/:path*` للفنكشن الواحد (شوف `vercel.json`). |
 

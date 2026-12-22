@@ -26,6 +26,7 @@ class UpdateViewModel(context: Context) {
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
 
     private var apkUrl: String? = null
+    private var apkSha256: String? = null
     private var lastCheckAt = 0L
 
     fun check(manual: Boolean) {
@@ -41,6 +42,7 @@ class UpdateViewModel(context: Context) {
                 when (val outcome = Updater.check(appContext)) {
                     Updater.Outcome.UpToDate -> {
                         apkUrl = null
+                        apkSha256 = null
                         _state.value = _state.value.copy(
                             diagnostic = diagnostic,
                             version = null,
@@ -57,6 +59,7 @@ class UpdateViewModel(context: Context) {
 
                     is Updater.Outcome.Available -> {
                         apkUrl = outcome.apkUrl
+                        apkSha256 = outcome.sha256
                         _state.value = _state.value.copy(
                             diagnostic = diagnostic,
                             version = outcome.versionName,
@@ -77,12 +80,13 @@ class UpdateViewModel(context: Context) {
 
     fun download() {
         val url = apkUrl ?: return
+        val sha256 = apkSha256 ?: return
         if (_state.value.busy) return
         _state.value = _state.value.copy(busy = true, progress = 0, status = "بيتم التنزيل… 0%")
         scope.launch {
             try {
                 val result = withTimeout(240_000L) {
-                    Updater.download(appContext, url) { percent ->
+                    Updater.download(appContext, url, sha256) { percent ->
                         _state.value = _state.value.copy(progress = percent, status = "بيتم التنزيل… " + percent + "%")
                     }
                 }

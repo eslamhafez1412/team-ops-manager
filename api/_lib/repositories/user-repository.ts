@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
+import { lockUntilFor, nextFailedLoginCount } from "../lockout.js";
 import { raiseAlert } from "../alerts.js";
 
 /**
@@ -116,8 +117,25 @@ export const userRepository = {
     });
   },
 
-  recordFailedLogin(id: string, failedLoginCount: number, lockedUntil: Date | null) {
-    return prisma.user.update({ where: { id }, data: { failedLoginCount, lockedUntil } });
+  /**
+   * Counts one failed sign-in and locks the account when the count reaches the limit.
+   *
+   * The row is locked for the duration of the transaction, so two attempts that arrive
+   * together each take their own step instead of both writing the same number: without
+   * the lock, N parallel bad passwords counted as one and the lock came late.
+   */
+  recordFailedLogin(id: string) {
+    return prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ failedLoginCount: number; lockedUntil: Date | null }>>`
+        SELECT "failedLoginCount", "lockedUntil" FROM "User" WHERE "id" = ${id} FOR UPDATE
+      `;
+      const state = rows[0];
+      if (!state) return null;
+      const failedLoginCount = nextFailedLoginCount(state);
+      const lockedUntil = lockUntilFor(failedLoginCount);
+      await tx.user.update({ where: { id }, data: { failedLoginCount, lockedUntil } });
+      return { failedLoginCount, lockedUntil };
+    });
   },
 
   resetLoginAndAudit(userId: string) {

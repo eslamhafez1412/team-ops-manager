@@ -7,7 +7,7 @@ import { ApiError, withRequest } from "../../_lib/http.js";
 import { parse } from "../../_lib/validate.js";
 import { loginSchema } from "../../_lib/schemas.js";
 import { limit } from "../../_lib/rate-limit.js";
-import { isLocked, lockRefusal, lockUntilFor, nextFailedLoginCount } from "../../_lib/lockout.js";
+import { isLocked, lockRefusal } from "../../_lib/lockout.js";
 import { logger } from "../../_lib/logger.js";
 
 const GENERIC_ERROR = "Invalid email or password.";
@@ -35,8 +35,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (!user || !passwordOk || !user.active) {
     if (user) {
-      const failedLoginCount = nextFailedLoginCount(user);
-      await userRepository.recordFailedLogin(user.id, failedLoginCount, lockUntilFor(failedLoginCount));
+      // Atomic: the count is taken under a row lock, so parallel attempts cannot
+      // overwrite each other's step.
+      await userRepository.recordFailedLogin(user.id);
     }
     logger.warn({ email, knownAccount: Boolean(user) }, "login refused");
     throw new ApiError(401, "INVALID_CREDENTIALS", GENERIC_ERROR);

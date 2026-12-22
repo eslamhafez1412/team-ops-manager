@@ -11,13 +11,18 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.net.HttpURLConnection
+import java.security.MessageDigest
 import java.net.URL
 
 /**
  * Update check driven by a manifest URL baked into the build. When the manifest is not
  * configured the check does nothing at all, so the app never invents an update.
  *
- * Manifest shape: {"versionCode": 4, "versionName": "0.4.0", "apkUrl": "https://…/app.apk"}
+ * Manifest shape:
+ * {"versionCode": 4, "versionName": "0.4.0", "apkUrl": "https://…/app.apk", "sha256": "…"}
+ *
+ * The hash is required. A download that does not match it is deleted and never offered
+ * to the installer: an update is the one file that runs with the app's own signature.
  */
 object Updater {
 
@@ -90,8 +95,9 @@ object Updater {
                 val json = JSONObject(body)
                 val latestCode = json.optInt("versionCode", 0)
                 val apkUrl = json.optString("apkUrl", "")
-                if (latestCode > BuildConfig.VERSION_CODE && apkUrl.isNotBlank()) {
-                    Outcome.Available(latestCode, json.optString("versionName", ""), apkUrl)
+                val sha256 = json.optString("sha256", "")
+                if (latestCode > BuildConfig.VERSION_CODE && apkUrl.isNotBlank() && sha256.isNotBlank()) {
+                    Outcome.Available(latestCode, json.optString("versionName", ""), apkUrl, sha256)
                 } else {
                     Outcome.UpToDate
                 }
@@ -104,6 +110,7 @@ object Updater {
     suspend fun download(
         context: Context,
         apkUrl: String,
+        expectedSha256: String,
         onProgress: (Int) -> Unit = {}
     ): DownloadResult = withContext(Dispatchers.IO) {
         var connection: HttpURLConnection? = null
@@ -121,6 +128,7 @@ object Updater {
             if (code !in 200..299) return@withContext DownloadResult.Failed("السيرفر رجّع " + code + ".")
             val total = connection.contentLengthLong
             var copied = 0L
+            val digest = MessageDigest.getInstance("SHA-256")
             connection.inputStream.use { input ->
                 target.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
@@ -128,12 +136,19 @@ object Updater {
                         val read = input.read(buffer)
                         if (read <= 0) break
                         output.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
                         copied += read
                         if (total > 0) onProgress(((copied * 100) / total).toInt().coerceIn(0, 100))
                     }
                 }
             }
             if (copied <= 0) return@withContext DownloadResult.Failed("الملف نزل فاضي.")
+            val actual = digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+            if (!matchesSha256(expectedSha256, actual)) {
+                // A file that is not the published build is deleted, not installed.
+                target.delete()
+                return@withContext DownloadResult.Failed("بصمة الملف مش مطابقة للمنشور.")
+            }
             DownloadResult.Done(target)
         } catch (error: Exception) {
             DownloadResult.Failed(error.javaClass.simpleName + ": " + (error.message ?: "فشل التنزيل"))
@@ -172,12 +187,38 @@ object Updater {
         context.packageManager.canRequestPackageInstalls() ||
             Settings.Secure.getInt(context.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 1
 
+    /** Case-insensitive, whitespace-tolerant comparison of two hex digests. */
+    fun matchesSha256(expected: String, actual: String): Boolean {
+        val a = expected.trim().lowercase()
+        val b = actual.trim().lowercase()
+        return a.length == 64 && a == b
+    }
+
+    /** The hash of a file on disk, for checking a download that is already there. */
+    fun hashFile(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read <= 0) break
+                digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest().joinToString("") { byte -> "%02x".format(byte) }
+    }
+
     sealed interface Outcome {
         /** The manifest answered and this build is current. */
         data object UpToDate : Outcome
 
-        /** The manifest answered with a newer build. */
-        data class Available(val versionCode: Int, val versionName: String, val apkUrl: String) : Outcome
+        /** The manifest answered with a newer build and the hash of the file to install. */
+        data class Available(
+            val versionCode: Int,
+            val versionName: String,
+            val apkUrl: String,
+            val sha256: String
+        ) : Outcome
 
         /** Network, HTTP or parse problem: nothing is known about the latest version. */
         data object Failed : Outcome

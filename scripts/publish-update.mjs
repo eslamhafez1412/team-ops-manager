@@ -67,7 +67,8 @@ const { execFileSync } = await import("node:child_process");
 const envValues = [
   ["UPDATE_VERSION_CODE", String(versionCode)],
   ["UPDATE_VERSION_NAME", versionName],
-  ["UPDATE_APK_FILE", fileName]
+  ["UPDATE_APK_FILE", fileName],
+  ["UPDATE_APK_SHA256", sha256]
 ];
 for (const [key, value] of envValues) {
   execFileSync(

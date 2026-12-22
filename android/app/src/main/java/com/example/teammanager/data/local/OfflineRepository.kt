@@ -24,40 +24,58 @@ class OfflineRepository(context: Context) {
     fun pending(): Flow<List<PendingMutationEntity>> = dao.observePending()
 
     /** Saves a list the screen already fetched, so the cache follows the server. */
-    suspend fun cacheTasks(tasks: List<TaskItem>) {
+    suspend fun cacheTasks(tasks: List<TaskItem>, session: Int = SessionGuard.snapshot()) {
+        if (!SessionGuard.stillCurrent(session)) return
         dao.clearTasks()
         dao.upsertTasks(tasks.map { it.toEntity() })
     }
 
-    suspend fun cacheAgents(agents: List<Agent>) {
+    suspend fun cacheAgents(agents: List<Agent>, session: Int = SessionGuard.snapshot()) {
+        if (!SessionGuard.stillCurrent(session)) return
         dao.clearAgents()
         dao.upsertAgents(agents.map { it.toEntity() })
     }
 
-    suspend fun refreshTasks(token: String): Result<List<TaskItem>> = try {
-        val tasks = Api.tasks(token)
-        dao.clearTasks()
-        dao.upsertTasks(tasks.map { it.toEntity() })
-        Result.success(tasks)
-    } catch (error: ApiException) {
-        Result.failure(error)
+    /**
+     * The session is captured before the request and checked again before the write: a
+     * refresh that was already running when the user signed out must not put the previous
+     * account's tasks back into the cache.
+     */
+    suspend fun refreshTasks(token: String): Result<List<TaskItem>> {
+        val session = SessionGuard.snapshot()
+        return try {
+            val tasks = Api.tasks(token)
+            cacheTasks(tasks, session)
+            Result.success(tasks)
+        } catch (error: ApiException) {
+            Result.failure(error)
+        }
     }
 
-    suspend fun refreshAgents(token: String): Result<List<Agent>> = try {
-        val agents = Api.agents(token)
-        dao.clearAgents()
-        dao.upsertAgents(agents.map { it.toEntity() })
-        Result.success(agents)
-    } catch (error: ApiException) {
-        Result.failure(error)
+    suspend fun refreshAgents(token: String): Result<List<Agent>> {
+        val session = SessionGuard.snapshot()
+        return try {
+            val agents = Api.agents(token)
+            cacheAgents(agents, session)
+            Result.success(agents)
+        } catch (error: ApiException) {
+            Result.failure(error)
+        }
     }
 
-    suspend fun refreshOffice(token: String): Result<DirectoryOffice> = try {
-        val office = Api.directory(token)
-        dao.saveOffice(OfficeSnapshotEntity(payload = office.toJson().toString(), fetchedAt = System.currentTimeMillis()))
-        Result.success(office)
-    } catch (error: ApiException) {
-        Result.failure(error)
+    suspend fun refreshOffice(token: String): Result<DirectoryOffice> {
+        val session = SessionGuard.snapshot()
+        return try {
+            val office = Api.directory(token)
+            if (SessionGuard.stillCurrent(session)) {
+                dao.saveOffice(
+                    OfficeSnapshotEntity(payload = office.toJson().toString(), fetchedAt = System.currentTimeMillis())
+                )
+            }
+            Result.success(office)
+        } catch (error: ApiException) {
+            Result.failure(error)
+        }
     }
 
     /** Queues a status change. The version is the one the user was looking at. */
@@ -88,6 +106,7 @@ class OfflineRepository(context: Context) {
      * the previous account's queued changes replayed as its own.
      */
     suspend fun clearLocalCopy() {
+        SessionGuard.invalidate()
         dao.clearTasks()
         dao.clearAgents()
         dao.clearOffice()
