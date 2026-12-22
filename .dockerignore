@@ -1,0 +1,14 @@
+node_modules
+dist
+.git
+.github
+android
+android/.gradle
+android/.kotlin
+android/app/build
+docs/screenshots
+downloads
+*.log
+.env
+.env.*
+!.env.example

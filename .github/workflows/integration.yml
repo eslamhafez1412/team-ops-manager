@@ -1,0 +1,120 @@
+name: Integration
+
+# The unit suites run without a database. These two jobs run the project the way a
+# person does: a real PostgreSQL, real migrations, a real server, and the HTTP suites
+# that skip themselves everywhere else.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  api-integration:
+    name: API against PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: team_ops_manager
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d team_ops_manager"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/team_ops_manager?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://ci:ci@localhost:5432/team_ops_manager?schema=public
+      AUTH_JWT_SECRET: ci-only-secret-0123456789abcdef0123456789abcdef
+      OWNER_EMAIL: owner@example.com
+      OWNER_DISPLAY_NAME: CI Owner
+      OWNER_PASSWORD: ci-owner-pass1
+      APP_BASE_URL: http://127.0.0.1:3000
+      PORT: "3000"
+      APP_ENV: test
+      LOG_LEVEL: warn
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Create the schema
+        run: npx prisma migrate deploy
+      - name: Create departments, agents and the owner
+        run: npm run seed
+      - name: Build
+        run: npm run build
+      - name: Start the server
+        run: |
+          node dist/src/server.js &
+          for attempt in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3000/api/health > /dev/null; then
+              echo "server is up"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "server did not come up"
+          exit 1
+      - name: Run every suite, including the HTTP integration tests
+        env:
+          API_BASE_URL: http://127.0.0.1:3000
+          API_OWNER_EMAIL: owner@example.com
+          API_OWNER_PASSWORD: ci-owner-pass1
+        run: npm test
+
+  docker-compose:
+    name: docker compose up
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Write a .env the compose file can read
+        run: |
+          cat > .env <<'ENV'
+          POSTGRES_USER=teamops
+          POSTGRES_PASSWORD=teamops
+          POSTGRES_DB=team_ops_manager
+          AUTH_JWT_SECRET=ci-only-secret-0123456789abcdef0123456789abcdef
+          OWNER_EMAIL=owner@example.com
+          OWNER_DISPLAY_NAME=CI Owner
+          OWNER_PASSWORD=ci-owner-pass1
+          APP_BASE_URL=http://localhost:3000
+          ENV
+      - name: Build and start the stack
+        run: docker compose up -d --build
+      - name: Wait for the API to answer
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -sf http://localhost:3000/api/health > /dev/null; then
+              echo "stack is up"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "the stack did not come up"
+          docker compose logs --tail 200
+          exit 1
+      - name: The web UI is served by the same container
+        run: |
+          curl -sf http://localhost:3000/ | grep -q '<html'
+          curl -sf -o /dev/null -w "%{http_code}" http://localhost:3000/login | grep -q 200
+      - name: The owner account from .env can sign in
+        run: |
+          token=$(curl -sf -X POST http://localhost:3000/api/v1/auth/login \
+            -H 'content-type: application/json' \
+            -d '{"email":"owner@example.com","password":"ci-owner-pass1"}' | jq -r '.token')
+          test -n "$token"
+          test "$token" != "null"
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

@@ -147,6 +147,20 @@ out if a change matters.
 | Forms | Create task, request approval, add agent, add member, change password |
 | Login | Email + password, refresh-token session |
 
+## Run it with Docker
+
+One command for a full stack: PostgreSQL, the API and the web UI.
+
+```bash
+cp .env.example .env          # set AUTH_JWT_SECRET (openssl rand -hex 32) and OWNER_PASSWORD
+docker compose up --build     # http://localhost:3000
+```
+
+The first start applies the migrations and creates the owner account from `.env`
+(`SEED_ON_START=false` skips the seed). The database lives in the `db-data` volume; remove
+it with `docker compose down -v` when you want a clean slate. Secrets stay in `.env`, which
+is ignored by git — nothing is baked into the image or the compose file.
+
 ## Run it locally
 
 ```bash

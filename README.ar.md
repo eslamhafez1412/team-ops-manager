@@ -140,6 +140,17 @@ sequenceDiagram
 | النماذج | إنشاء مهمة، طلب موافقة، إضافة وكيل، إضافة عضو، تغيير كلمة السر |
 | الدخول | إيميل وكلمة سر، وجلسة بتوكن تحديث |
 
+## التشغيل بـDocker
+
+أمر واحد بيشغّل كل حاجة: PostgreSQL والـAPI والواجهة.
+
+```bash
+cp .env.example .env          # حط AUTH_JWT_SECRET (openssl rand -hex 32) و OWNER_PASSWORD
+docker compose up --build     # http://localhost:3000
+```
+
+أول تشغيل بيعمل المهاجرات وينشئ حساب المالك من `.env` (`SEED_ON_START=false` بيتخطى الـseed). قاعدة البيانات في volume اسمه `db-data`، وتمسحها بـ`docker compose down -v` لو عايز تبدأ من الأول. الأسرار كلها في `.env` وهو مستثنى من git — مفيش أي سر جوه الصورة ولا في ملف الـcompose.
+
 ## التشغيل المحلي
 
 ```bash
