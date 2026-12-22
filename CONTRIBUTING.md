@@ -14,6 +14,10 @@ Small project, few rules.
    `api/_lib/rbac.ts` and gets a row in `docs/RBAC.md` in the same change.
 6. **Arabic RTL first.** The UI is Arabic and right-to-left. Check the direction of a
    new screen before calling it done.
+7. **A refusal names the roles it means.** The message passed to `requirePermission(...)`
+   is what a refused caller reads, so it must name the roles the matrix grants and no
+   others. `tests/refusal-messages.test.mjs` checks every message against
+   `PERMISSION_MATRIX`, so changing one without the other fails the build.
 
 Before opening a pull request:
 
@@ -29,5 +33,9 @@ For the Android app:
 ```bash
 cd android && gradle :app:assembleDebug :app:testDebugUnitTest
 ```
+
+The workflows run on Node 24 actions. `gradle/actions/setup-gradle` is pinned to `v5` on
+purpose: `v6` moved its caching component to a separate proprietary licence, which does
+not belong in an MIT project. Moving past `v5` is a licensing decision, not a version bump.
 
 Open an issue for anything larger than a typo so the design lands before the code.
