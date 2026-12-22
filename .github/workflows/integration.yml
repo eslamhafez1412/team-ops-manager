@@ -51,7 +51,9 @@ jobs:
       - name: Create the schema
         run: npx prisma migrate deploy
       - name: Create departments, agents and the owner
-        run: npm run seed
+        # The environment above already holds every value; `npm run seed` would look
+        # for a .env file that a CI runner does not have.
+        run: node scripts/seed.mjs
       - name: Build
         run: npm run build
       - name: Start the server

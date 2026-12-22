@@ -7,7 +7,9 @@ npx prisma migrate deploy
 
 if [ "${SEED_ON_START:-false}" = "true" ]; then
   echo "seeding departments, agents and the owner account…"
-  npm run seed
+  # The container already has the values in its environment; `npm run seed` would look
+  # for a .env file the image does not ship.
+  node scripts/seed.mjs
 fi
 
 echo "starting the server on :${PORT:-3000}"
