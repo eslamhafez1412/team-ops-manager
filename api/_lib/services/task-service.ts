@@ -8,6 +8,7 @@ import type {
   TaskStatus as CoreStatus
 } from "../../../src/core/types.js";
 import { conflict, notFound, badRequest, forbidden } from "../http.js";
+import { hasAssignee, requiresOwnerApproval, visibilityFilter } from "../../../src/core/task-visibility.js";
 import { updateTaskWithVersion } from "../concurrency.js";
 
 /**
@@ -29,7 +30,7 @@ type StoredTask = {
   id: string;
   title: string;
   departmentId: string;
-  assigneeAgentId: string;
+  assigneeAgentId: string | null;
   assignedUserId: string | null;
   status: Status;
   priority: Priority;
@@ -52,7 +53,7 @@ function toCoreTask(task: StoredTask, evidence: string[]): CoreTask {
     id: task.id,
     title: task.title,
     departmentId: task.departmentId,
-    assigneeAgentId: task.assigneeAgentId,
+    assigneeAgentId: task.assigneeAgentId ?? "",
     status: coreStatus[task.status],
     priority: task.priority.toLowerCase() as CorePriority,
     createdAt: task.createdAt.toISOString(),
@@ -66,17 +67,32 @@ function toCoreTask(task: StoredTask, evidence: string[]): CoreTask {
 
 export interface TaskActor {
   id: string;
+  role: string;
+  /** Model C: the department this actor manages, when the account manages one. */
+  departmentId: string | null;
   isOwner: boolean;
   canManage: boolean;
 }
 
 export const taskService = {
+  /**
+   * Model C: the list is scoped by the viewer's role, not by "manager or not".
+   * The rule itself is pure and lives in src/core/task-visibility.ts.
+   */
   list(actor: TaskActor, includeArchived: boolean, page = { take: 50, skip: 0 }) {
+    const filter = visibilityFilter(actor);
+    const scope: Prisma.TaskWhereInput =
+      filter.kind === "all"
+        ? {}
+        : filter.kind === "agentOrHybrid"
+          ? { assigneeAgentId: { not: null } }
+          : filter.kind === "department"
+            ? filter.departmentId
+              ? { OR: [{ departmentId: filter.departmentId }, { assignedUserId: filter.viewerId }] }
+              : { assignedUserId: filter.viewerId }
+            : { assignedUserId: filter.viewerId };
     return taskRepository.list(
-      {
-        ...(actor.canManage ? {} : { assignedUserId: actor.id }),
-        ...(includeArchived ? {} : { archivedAt: null })
-      },
+      { ...scope, ...(includeArchived ? {} : { archivedAt: null }) },
       page.take,
       page.skip
     );
@@ -87,7 +103,7 @@ export const taskService = {
     input: {
       title: string;
       departmentId: string;
-      assigneeAgentId: string;
+      assigneeAgentId?: string | null | undefined;
       deliverable: string;
       acceptanceCriteria: string[];
       evidence?: string[] | undefined;
@@ -98,17 +114,29 @@ export const taskService = {
       ownerApprovalRequired?: boolean | undefined;
     }
   ) {
+    // Model C rule 4: a task with neither an agent nor a person is refused.
+    if (!hasAssignee(input)) throw badRequest("A task needs an assignee: a person, an agent, or both.");
+
+    const agentId = input.assigneeAgentId ?? null;
+    const assignedUserId = input.assignedUserId ?? null;
     const [department, agent, assignedUser] = await Promise.all([
       taskRepository.departmentActive(input.departmentId),
-      taskRepository.agentForTask(input.assigneeAgentId),
-      input.assignedUserId ? taskRepository.activeUser(input.assignedUserId) : Promise.resolve(null)
+      agentId ? taskRepository.agentForTask(agentId) : Promise.resolve(null),
+      assignedUserId ? taskRepository.activeUser(assignedUserId) : Promise.resolve(null)
     ]);
-    if (input.assignedUserId && !assignedUser)
-      throw badRequest("The assigned member must be an active account.");
+    if (assignedUserId && !assignedUser) throw badRequest("The assigned member must be an active account.");
     if (!department) throw badRequest("An active department is required.");
-    if (!agent || agent.status === "DISABLED" || agent.departmentId !== input.departmentId) {
+    if (agentId && (!agent || agent.status === "DISABLED" || agent.departmentId !== input.departmentId)) {
       throw badRequest("The selected agent must be active and belong to the selected department.");
     }
+
+    // Model C rule 5: an agent-only task has no human accountable for it, so it must
+    // pass the approval path before it can close.
+    const ownerApprovalRequired = requiresOwnerApproval({
+      assigneeAgentId: agentId,
+      assignedUserId,
+      ownerApprovalRequired: input.ownerApprovalRequired
+    });
 
     const evidence = input.evidence ?? [];
     const priority: Priority = input.priority ?? "NORMAL";
@@ -119,14 +147,14 @@ export const taskService = {
         title: input.title,
         description: input.description ?? null,
         departmentId: input.departmentId,
-        assigneeAgentId: input.assigneeAgentId,
-        assignedUserId: input.assignedUserId ?? null,
+        assigneeAgentId: agentId,
+        assignedUserId,
         deliverable: input.deliverable,
         acceptanceCriteria: input.acceptanceCriteria as Prisma.InputJsonValue,
         evidence: evidence as Prisma.InputJsonValue,
         priority,
         dueAt,
-        ownerApprovalRequired: input.ownerApprovalRequired === true
+        ownerApprovalRequired
       });
       await tx.auditEvent.create({
         data: {
@@ -140,13 +168,13 @@ export const taskService = {
             after: {
               title: input.title,
               departmentId: input.departmentId,
-              assigneeAgentId: input.assigneeAgentId,
-              assignedUserId: input.assignedUserId ?? null,
+              assigneeAgentId: agentId,
+              assignedUserId,
               priority,
               dueAt: dueAt ? dueAt.toISOString() : null,
               acceptanceCriteria: input.acceptanceCriteria as Prisma.InputJsonValue,
               evidence: evidence as Prisma.InputJsonValue,
-              ownerApprovalRequired: input.ownerApprovalRequired === true
+              ownerApprovalRequired
             }
           }
         }

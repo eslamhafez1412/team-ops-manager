@@ -8,6 +8,8 @@ export interface AuthenticatedUser {
   email: string;
   role: string;
   active: boolean;
+  /** Model C: the department this account manages, when it manages one. */
+  departmentId: string | null;
 }
 
 export async function requireUser(
@@ -38,7 +40,15 @@ export async function requireUser(
 
   const user = await prisma.user.findUnique({
     where: { authSubject: payload.sub },
-    select: { id: true, displayName: true, email: true, role: true, active: true, tokenVersion: true }
+    select: {
+      id: true,
+      displayName: true,
+      email: true,
+      role: true,
+      active: true,
+      departmentId: true,
+      tokenVersion: true
+    }
   });
 
   if (!user || !user.active) {

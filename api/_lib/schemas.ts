@@ -21,19 +21,25 @@ export const changePasswordSchema = z.object({
 const statusEnum = z.enum(["NEW", "IN_PROGRESS", "REVIEW", "COMPLETED", "BLOCKED"]);
 const priorityEnum = z.enum(["LOW", "NORMAL", "HIGH", "URGENT"]);
 
-export const createTaskSchema = z.object({
-  title: z.string().trim().min(1).max(160),
-  departmentId: z.string().trim().min(1).max(128),
-  assigneeAgentId: z.string().trim().min(1).max(128),
-  deliverable: z.string().trim().min(1).max(1000),
-  acceptanceCriteria: z.array(z.string().trim().min(1).max(500)).min(1).max(30),
-  evidence: z.array(z.string().trim().min(1).max(500)).max(30).optional(),
-  description: z.string().trim().max(4000).nullable().optional(),
-  priority: priorityEnum.optional(),
-  assignedUserId: z.string().trim().min(1).max(128).nullable().optional(),
-  dueAt: z.string().datetime().nullable().optional(),
-  ownerApprovalRequired: z.boolean().optional()
-});
+export const createTaskSchema = z
+  .object({
+    title: z.string().trim().min(1).max(160),
+    departmentId: z.string().trim().min(1).max(128),
+    // Model C: an agent is optional, a person is optional, at least one is required.
+    assigneeAgentId: z.string().trim().min(1).max(128).nullable().optional(),
+    deliverable: z.string().trim().min(1).max(1000),
+    acceptanceCriteria: z.array(z.string().trim().min(1).max(500)).min(1).max(30),
+    evidence: z.array(z.string().trim().min(1).max(500)).max(30).optional(),
+    description: z.string().trim().max(4000).nullable().optional(),
+    priority: priorityEnum.optional(),
+    assignedUserId: z.string().trim().min(1).max(128).nullable().optional(),
+    dueAt: z.string().datetime().nullable().optional(),
+    ownerApprovalRequired: z.boolean().optional()
+  })
+  .refine((value) => Boolean(value.assigneeAgentId) || Boolean(value.assignedUserId), {
+    message: "A task needs an assignee: a person, an agent, or both.",
+    path: ["assignedUserId"]
+  });
 
 export const updateTaskSchema = z.object({
   version: z.number().int().min(0).optional(),

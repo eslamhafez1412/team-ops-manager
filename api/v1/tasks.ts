@@ -24,6 +24,8 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
   const actor = {
     id: user.id,
+    role: user.role,
+    departmentId: user.departmentId,
     isOwner: can(user.role, "tasks.archive"),
     canManage: can(user.role, "tasks.manage")
   };

@@ -21,6 +21,9 @@ The diagrams live in [the README](../README.md); this file records the decisions
 - Every request is authorized on the server. The Android app can render from its local
   database, but it never decides what the user may do.
 - Refusals are audited (`authz.denied`) even when the request itself fails.
+- Assignment is a shape, not a flag: a task belongs to a person, an agent, or both, and
+  that shape decides who executes it, who follows up and who can see it (Model C, see
+  [RBAC.md](RBAC.md#model-c--assignment-visibility-and-accountability)).
 - The directory mirror is read-only and uses a role denied every manager table, so a
   bug in the connector cannot write to the manager's own data.
 
