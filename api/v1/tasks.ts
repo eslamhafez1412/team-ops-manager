@@ -45,13 +45,23 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       res,
       user,
       "tasks.manage",
-      "Only the owner or coordinator can manage tasks."
+      // The matrix gives this permission to DEPARTMENT_MANAGER too, narrowed by the
+      // visibility guard in task-service (own department only, 404 outside it).
+      "Only the owner, a coordinator, or the manager of the task's department can manage tasks."
     ))
   )
     return;
 
   if (req.method === "DELETE") {
-    if (!(await requirePermission(req, res, user, "tasks.archive", "Only the owner can archive a task.")))
+    if (
+      !(await requirePermission(
+        req,
+        res,
+        user,
+        "tasks.archive",
+        "Only the owner or the manager of the task's department can archive a task."
+      ))
+    )
       return;
     const id = typeof req.query.id === "string" ? req.query.id.trim() : "";
     if (!id) throw badRequest("A task id query parameter is required.");
