@@ -81,8 +81,14 @@ export const spec = {
           }
         },
         responses: {
-          "200": { description: "session", content: { "application/json": { schema: { $ref: "#/components/schemas/Session" } } } },
-          "401": { description: "wrong credentials", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } },
+          "200": {
+            description: "session",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Session" } } }
+          },
+          "401": {
+            description: "wrong credentials",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          },
           "429": { description: "rate limited" }
         }
       }
@@ -93,7 +99,15 @@ export const spec = {
         security: [],
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object", required: ["refreshToken"], properties: { refreshToken: { type: "string" } } } } }
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["refreshToken"],
+                properties: { refreshToken: { type: "string" } }
+              }
+            }
+          }
         },
         responses: { "200": { description: "rotated" }, "401": { description: "expired, reused or unknown" } }
       }
@@ -104,7 +118,15 @@ export const spec = {
         security: [],
         requestBody: {
           required: true,
-          content: { "application/json": { schema: { type: "object", required: ["refreshToken"], properties: { refreshToken: { type: "string" } } } } }
+          content: {
+            "application/json": {
+              schema: {
+                type: "object",
+                required: ["refreshToken"],
+                properties: { refreshToken: { type: "string" } }
+              }
+            }
+          }
         },
         responses: { "200": { description: "revoked" } }
       }
@@ -119,22 +141,54 @@ export const spec = {
               schema: {
                 type: "object",
                 required: ["currentPassword", "newPassword"],
-                properties: { currentPassword: { type: "string" }, newPassword: { type: "string", minLength: 10 } }
+                properties: {
+                  currentPassword: { type: "string" },
+                  newPassword: { type: "string", minLength: 10 }
+                }
               }
             }
           }
         },
-        responses: { "200": { description: "changed" }, "400": { description: "weak or repeated password" }, "401": { description: "wrong current password" } }
+        responses: {
+          "200": { description: "changed" },
+          "400": { description: "weak or repeated password" },
+          "401": { description: "wrong current password" }
+        }
       }
     }),
     "/api/v1/me": path("The signed-in account", "me.read", {
-      get: { summary: "Who am I", responses: { "200": { description: "user" }, "401": { description: "no session" } } }
+      get: {
+        summary: "Who am I",
+        responses: { "200": { description: "user" }, "401": { description: "no session" } }
+      }
     }),
     "/api/v1/users": path("Accounts", "users.manage", {
-      get: { summary: "List accounts", parameters: listParams, responses: { "200": { description: "users" }, "403": { description: "not the owner" } } },
-      post: { summary: "Create an account", responses: { "201": { description: "created" }, "400": { description: "invalid body" }, "409": { description: "email exists" } } },
-      patch: { summary: "Change role or active", parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }], responses: { "200": { description: "updated" } } },
-      delete: { summary: "Erase an account (identity removed, audit kept)", parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }], responses: { "200": { description: "erased" }, "409": { description: "pending approval names the account" } } }
+      get: {
+        summary: "List accounts",
+        parameters: listParams,
+        responses: { "200": { description: "users" }, "403": { description: "not the owner" } }
+      },
+      post: {
+        summary: "Create an account",
+        responses: {
+          "201": { description: "created" },
+          "400": { description: "invalid body" },
+          "409": { description: "email exists" }
+        }
+      },
+      patch: {
+        summary: "Change role or active",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "updated" } }
+      },
+      delete: {
+        summary: "Erase an account (identity removed, audit kept)",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "erased" },
+          "409": { description: "pending approval names the account" }
+        }
+      }
     }),
     "/api/v1/audit": path("The audit log", "audit.read", {
       get: {
@@ -149,15 +203,41 @@ export const spec = {
     }),
     "/api/v1/departments": path("Departments", "departments.manage", {
       get: { summary: "List departments", responses: { "200": { description: "departments" } } },
-      post: { summary: "Create a department", responses: { "201": { description: "created" }, "400": { description: "invalid body" } } },
-      patch: { summary: "Update a department", parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }], responses: { "200": { description: "updated" } } },
-      delete: { summary: "Archive a department", parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }], responses: { "200": { description: "archived" } } }
+      post: {
+        summary: "Create a department",
+        responses: { "201": { description: "created" }, "400": { description: "invalid body" } }
+      },
+      patch: {
+        summary: "Update a department",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "updated" } }
+      },
+      delete: {
+        summary: "Archive a department",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "archived" } }
+      }
     }),
     "/api/v1/agents": path("Agents", "agents.manage", {
-      get: { summary: "List agents", parameters: listParams, responses: { "200": { description: "agents" } } },
-      post: { summary: "Create an agent", responses: { "201": { description: "created" }, "400": { description: "invalid body" } } },
-      patch: { summary: "Update an agent", parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }], responses: { "200": { description: "updated" }, "409": { description: "open tasks" } } },
-      delete: { summary: "Disable an agent", parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }], responses: { "200": { description: "disabled" }, "409": { description: "open tasks" } } }
+      get: {
+        summary: "List agents",
+        parameters: listParams,
+        responses: { "200": { description: "agents" } }
+      },
+      post: {
+        summary: "Create an agent",
+        responses: { "201": { description: "created" }, "400": { description: "invalid body" } }
+      },
+      patch: {
+        summary: "Update an agent",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "updated" }, "409": { description: "open tasks" } }
+      },
+      delete: {
+        summary: "Disable an agent",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "disabled" }, "409": { description: "open tasks" } }
+      }
     }),
     "/api/v1/tasks": path("Tasks", "tasks.manage", {
       get: {
@@ -165,7 +245,10 @@ export const spec = {
         parameters: [...listParams, { name: "includeArchived", in: "query", schema: { type: "boolean" } }],
         responses: { "200": { description: "tasks" } }
       },
-      post: { summary: "Create a task", responses: { "201": { description: "created" }, "400": { description: "invalid body" } } },
+      post: {
+        summary: "Create a task",
+        responses: { "201": { description: "created" }, "400": { description: "invalid body" } }
+      },
       patch: {
         summary: "Change a task",
         parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
@@ -176,7 +259,10 @@ export const spec = {
               schema: {
                 type: "object",
                 properties: {
-                  version: { type: "integer", description: "the version the caller read; a stale one is refused with 409" },
+                  version: {
+                    type: "integer",
+                    description: "the version the caller read; a stale one is refused with 409"
+                  },
                   status: { type: "string", enum: ["NEW", "IN_PROGRESS", "REVIEW", "COMPLETED", "BLOCKED"] },
                   evidence: { type: "array", items: { type: "string" } }
                 }
@@ -186,15 +272,36 @@ export const spec = {
         },
         responses: {
           "200": { description: "updated" },
-          "409": { description: "VERSION_CONFLICT or a refused transition", content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } } }
+          "409": {
+            description: "VERSION_CONFLICT or a refused transition",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Error" } } }
+          }
         }
       },
-      delete: { summary: "Archive a task (owner only)", parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }], responses: { "200": { description: "archived" }, "409": { description: "pending approval" } } }
+      delete: {
+        summary: "Archive a task (owner only)",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "archived" }, "409": { description: "pending approval" } }
+      }
     }),
     "/api/v1/approvals": path("Approval requests", "approvals.request", {
-      get: { summary: "List approvals with a pending counter", parameters: [...listParams, { name: "taskId", in: "query", schema: { type: "string" } }], responses: { "200": { description: "approvals" } } },
-      post: { summary: "Request an approval", responses: { "201": { description: "created" }, "409": { description: "one is already pending" } } },
-      patch: { summary: "Decide (owner only)", parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }], responses: { "200": { description: "decided" }, "409": { description: "already decided or a stale version" } } }
+      get: {
+        summary: "List approvals with a pending counter",
+        parameters: [...listParams, { name: "taskId", in: "query", schema: { type: "string" } }],
+        responses: { "200": { description: "approvals" } }
+      },
+      post: {
+        summary: "Request an approval",
+        responses: { "201": { description: "created" }, "409": { description: "one is already pending" } }
+      },
+      patch: {
+        summary: "Decide (owner only)",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: {
+          "200": { description: "decided" },
+          "409": { description: "already decided or a stale version" }
+        }
+      }
     }),
     "/api/v1/integration/directory": path("The office mirror", "directory.read", {
       get: { summary: "Read the office snapshot", responses: { "200": { description: "office" } } },
@@ -210,7 +317,16 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   }
   const user = await requireUser(req, res);
   if (!user) return;
-  if (!(await requirePermission(req, res, user, "audit.read", "Only the owner or an auditor can read the API contract."))) return;
+  if (
+    !(await requirePermission(
+      req,
+      res,
+      user,
+      "audit.read",
+      "Only the owner or an auditor can read the API contract."
+    ))
+  )
+    return;
   return res.status(200).json(spec);
 }
 

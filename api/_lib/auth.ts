@@ -10,7 +10,10 @@ export interface AuthenticatedUser {
   active: boolean;
 }
 
-export async function requireUser(req: VercelRequest, res: VercelResponse): Promise<AuthenticatedUser | null> {
+export async function requireUser(
+  req: VercelRequest,
+  res: VercelResponse
+): Promise<AuthenticatedUser | null> {
   const authorization = req.headers.authorization;
   const header = Array.isArray(authorization) ? authorization[0] : authorization;
   const match = typeof header === "string" ? /^Bearer\s+(.+)$/i.exec(header.trim()) : null;

@@ -2,7 +2,11 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { taskRepository } from "../repositories/task-repository.js";
 import { canTransitionTask } from "../../../src/core/task-workflow.js";
-import type { Task as CoreTask, TaskPriority as CorePriority, TaskStatus as CoreStatus } from "../../../src/core/types.js";
+import type {
+  Task as CoreTask,
+  TaskPriority as CorePriority,
+  TaskStatus as CoreStatus
+} from "../../../src/core/types.js";
 import { conflict, notFound, badRequest, forbidden } from "../http.js";
 import { updateTaskWithVersion } from "../concurrency.js";
 
@@ -68,31 +72,39 @@ export interface TaskActor {
 
 export const taskService = {
   list(actor: TaskActor, includeArchived: boolean, page = { take: 50, skip: 0 }) {
-    return taskRepository.list({
-      ...(actor.canManage ? {} : { assignedUserId: actor.id }),
-      ...(includeArchived ? {} : { archivedAt: null })
-    }, page.take, page.skip);
+    return taskRepository.list(
+      {
+        ...(actor.canManage ? {} : { assignedUserId: actor.id }),
+        ...(includeArchived ? {} : { archivedAt: null })
+      },
+      page.take,
+      page.skip
+    );
   },
 
-  async create(actor: TaskActor, input: {
-    title: string;
-    departmentId: string;
-    assigneeAgentId: string;
-    deliverable: string;
-    acceptanceCriteria: string[];
-    evidence?: string[] | undefined;
-    description?: string | null | undefined;
-    priority?: Priority | undefined;
-    assignedUserId?: string | null | undefined;
-    dueAt?: string | null | undefined;
-    ownerApprovalRequired?: boolean | undefined;
-  }) {
+  async create(
+    actor: TaskActor,
+    input: {
+      title: string;
+      departmentId: string;
+      assigneeAgentId: string;
+      deliverable: string;
+      acceptanceCriteria: string[];
+      evidence?: string[] | undefined;
+      description?: string | null | undefined;
+      priority?: Priority | undefined;
+      assignedUserId?: string | null | undefined;
+      dueAt?: string | null | undefined;
+      ownerApprovalRequired?: boolean | undefined;
+    }
+  ) {
     const [department, agent, assignedUser] = await Promise.all([
       taskRepository.departmentActive(input.departmentId),
       taskRepository.agentForTask(input.assigneeAgentId),
       input.assignedUserId ? taskRepository.activeUser(input.assignedUserId) : Promise.resolve(null)
     ]);
-    if (input.assignedUserId && !assignedUser) throw badRequest("The assigned member must be an active account.");
+    if (input.assignedUserId && !assignedUser)
+      throw badRequest("The assigned member must be an active account.");
     if (!department) throw badRequest("An active department is required.");
     if (!agent || agent.status === "DISABLED" || agent.departmentId !== input.departmentId) {
       throw badRequest("The selected agent must be active and belong to the selected department.");
@@ -102,7 +114,7 @@ export const taskService = {
     const priority: Priority = input.priority ?? "NORMAL";
     const dueAt = input.dueAt ? new Date(input.dueAt) : null;
 
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const created = await taskRepository.create(tx, {
         title: input.title,
         description: input.description ?? null,
@@ -143,18 +155,22 @@ export const taskService = {
     });
   },
 
-  async update(actor: TaskActor, id: string, patch: {
-    version?: number | undefined;
-    title?: string | undefined;
-    description?: string | null | undefined;
-    priority?: Priority | undefined;
-    dueAt?: string | null | undefined;
-    assignedUserId?: string | null | undefined;
-    deliverable?: string | undefined;
-    acceptanceCriteria?: string[] | undefined;
-    evidence?: string[] | undefined;
-    status?: Status | undefined;
-  }) {
+  async update(
+    actor: TaskActor,
+    id: string,
+    patch: {
+      version?: number | undefined;
+      title?: string | undefined;
+      description?: string | null | undefined;
+      priority?: Priority | undefined;
+      dueAt?: string | null | undefined;
+      assignedUserId?: string | null | undefined;
+      deliverable?: string | undefined;
+      acceptanceCriteria?: string[] | undefined;
+      evidence?: string[] | undefined;
+      status?: Status | undefined;
+    }
+  ) {
     const before = await taskRepository.findById(id);
     if (!before) throw notFound("Task not found.");
     const stored = before as unknown as StoredTask;
@@ -222,7 +238,7 @@ export const taskService = {
 
     if (Object.keys(data).length === 0) throw badRequest("No supported task fields were provided.");
 
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const updated = await updateTaskWithVersion<StoredTask>(tx, id, stored.version, data);
       await tx.auditEvent.create({
         data: {
@@ -267,10 +283,10 @@ export const taskService = {
       throw conflict(
         "This task has an approval request waiting for a decision. Decide it before archiving the task.",
         "PENDING_APPROVAL",
-        { pendingApprovalIds: target.approvals.map(a => a.id) }
+        { pendingApprovalIds: target.approvals.map((a) => a.id) }
       );
     }
-    const archived = await prisma.$transaction(async tx => {
+    const archived = await prisma.$transaction(async (tx) => {
       const updated = await tx.task.update({ where: { id }, data: { archivedAt: new Date() } });
       await tx.auditEvent.create({
         data: {
@@ -281,7 +297,11 @@ export const taskService = {
           taskId: id,
           details: {
             before: { title: target.title, status: target.status, archivedAt: null },
-            after: { title: updated.title, status: updated.status, archivedAt: updated.archivedAt?.toISOString() ?? null },
+            after: {
+              title: updated.title,
+              status: updated.status,
+              archivedAt: updated.archivedAt?.toISOString() ?? null
+            },
             note: "archived, not deleted: the row and its audit trail remain"
           }
         }

@@ -32,7 +32,12 @@ export async function verifyPassword(password: string, stored: string): Promise<
   const expected = Buffer.from(keyRaw, "base64");
   if (salt.length === 0 || expected.length < 32) return false;
 
-  const key = await scrypt(password.normalize("NFKC"), salt, expected.length, { N, r, p, maxmem: PARAMS.maxmem });
+  const key = await scrypt(password.normalize("NFKC"), salt, expected.length, {
+    N,
+    r,
+    p,
+    maxmem: PARAMS.maxmem
+  });
   return key.length === expected.length && timingSafeEqual(key, expected);
 }
 

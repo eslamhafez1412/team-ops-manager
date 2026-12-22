@@ -14,14 +14,23 @@ async function hashPassword(password) {
 
 const prisma = new PrismaClient();
 
-const departments = JSON.parse(await readFile(new URL("../config/departments.json", import.meta.url), "utf8"));
+const departments = JSON.parse(
+  await readFile(new URL("../config/departments.json", import.meta.url), "utf8")
+);
 const agents = JSON.parse(await readFile(new URL("../config/agents.json", import.meta.url), "utf8"));
 
 for (const department of departments.departments) {
   await prisma.department.upsert({
     where: { id: department.id },
-    update: { nameAr: department.name_ar, description: (department.responsibilities ?? []).join(" · ") || null },
-    create: { id: department.id, nameAr: department.name_ar, description: (department.responsibilities ?? []).join(" · ") || null }
+    update: {
+      nameAr: department.name_ar,
+      description: (department.responsibilities ?? []).join(" · ") || null
+    },
+    create: {
+      id: department.id,
+      nameAr: department.name_ar,
+      description: (department.responsibilities ?? []).join(" · ") || null
+    }
   });
 }
 
@@ -58,7 +67,14 @@ if (ownerEmail && ownerPassword) {
   if (existing) {
     await prisma.user.update({
       where: { id: existing.id },
-      data: { displayName: ownerName, role: "OWNER", active: true, passwordHash, failedLoginCount: 0, lockedUntil: null }
+      data: {
+        displayName: ownerName,
+        role: "OWNER",
+        active: true,
+        passwordHash,
+        failedLoginCount: 0,
+        lockedUntil: null
+      }
     });
     console.log("owner updated:", email);
   } else {
@@ -78,5 +94,12 @@ if (ownerEmail && ownerPassword) {
   console.log("no owner credentials in env; skipped owner provisioning");
 }
 
-console.log("departments:", await prisma.department.count(), "agents:", await prisma.agent.count(), "users:", await prisma.user.count());
+console.log(
+  "departments:",
+  await prisma.department.count(),
+  "agents:",
+  await prisma.agent.count(),
+  "users:",
+  await prisma.user.count()
+);
 await prisma.$disconnect();

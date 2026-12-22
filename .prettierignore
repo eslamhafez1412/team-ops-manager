@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+android/
+docs/screenshots/
+package-lock.json
+public/
+*.md

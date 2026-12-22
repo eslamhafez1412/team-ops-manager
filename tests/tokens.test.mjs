@@ -1,6 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { resolveAccessTtl, signToken, verifyToken, ACCESS_TOKEN_MIN_SECONDS, ACCESS_TOKEN_MAX_SECONDS } from "../dist/api/_lib/tokens.js";
+import {
+  resolveAccessTtl,
+  signToken,
+  verifyToken,
+  ACCESS_TOKEN_MIN_SECONDS,
+  ACCESS_TOKEN_MAX_SECONDS
+} from "../dist/api/_lib/tokens.js";
 
 const SECRET = "x".repeat(48);
 
@@ -24,8 +30,9 @@ test("a signed token verifies and carries the session epoch", () => {
 test("a tampered payload is rejected", () => {
   const { token } = signToken("local:abc", SECRET, 1200, 0);
   const [h, , s] = token.split(".");
-  const forged = Buffer.from(JSON.stringify({ sub: "local:attacker", tv: 0, iat: 1, exp: 9999999999 }))
-    .toString("base64url");
+  const forged = Buffer.from(
+    JSON.stringify({ sub: "local:attacker", tv: 0, iat: 1, exp: 9999999999 })
+  ).toString("base64url");
   assert.equal(verifyToken(`${h}.${forged}.${s}`, SECRET), null);
 });
 

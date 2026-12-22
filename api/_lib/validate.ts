@@ -8,7 +8,7 @@ import { badRequest } from "./http.js";
 export function parse<T extends z.ZodTypeAny>(schema: T, body: unknown): z.infer<T> {
   const result = schema.safeParse(body ?? {});
   if (result.success) return result.data;
-  const issues = result.error.issues.map(issue => ({
+  const issues = result.error.issues.map((issue) => ({
     path: issue.path.join(".") || "(body)",
     message: issue.message
   }));
@@ -18,7 +18,7 @@ export function parse<T extends z.ZodTypeAny>(schema: T, body: unknown): z.infer
 export function parseQuery<T extends z.ZodTypeAny>(schema: T, query: unknown): z.infer<T> {
   const result = schema.safeParse(query ?? {});
   if (result.success) return result.data;
-  const issues = result.error.issues.map(issue => ({
+  const issues = result.error.issues.map((issue) => ({
     path: issue.path.join(".") || "(query)",
     message: issue.message
   }));

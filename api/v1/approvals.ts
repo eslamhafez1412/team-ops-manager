@@ -31,12 +31,30 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === "POST") {
-    if (!(await requirePermission(req, res, user, "approvals.request", "Only the owner or coordinator can request an approval."))) return;
+    if (
+      !(await requirePermission(
+        req,
+        res,
+        user,
+        "approvals.request",
+        "Only the owner or coordinator can request an approval."
+      ))
+    )
+      return;
     const input = parse(createApprovalSchema, req.body);
     return res.status(201).json({ approval: await approvalService.request(actor, input) });
   }
 
-  if (!(await requirePermission(req, res, user, "approvals.decide", "Only the owner can decide an approval request."))) return;
+  if (
+    !(await requirePermission(
+      req,
+      res,
+      user,
+      "approvals.decide",
+      "Only the owner can decide an approval request."
+    ))
+  )
+    return;
   const id = typeof req.query.id === "string" ? req.query.id.trim() : "";
   if (!id) throw badRequest("An approval id query parameter is required.");
   const input = parse(decideApprovalSchema, req.body);

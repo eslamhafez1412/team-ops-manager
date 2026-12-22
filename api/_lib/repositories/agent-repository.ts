@@ -23,7 +23,7 @@ export const agentRepository = {
   },
 
   create(actorId: string, data: Prisma.AgentUncheckedCreateInput) {
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const created = await tx.agent.create({ data });
       await tx.auditEvent.create({
         data: {
@@ -33,7 +33,13 @@ export const agentRepository = {
           entityId: created.id,
           details: {
             before: null,
-            after: { name: data.name, provider: data.provider, role: data.role, departmentId: data.departmentId, status: "PLANNED" }
+            after: {
+              name: data.name,
+              provider: data.provider,
+              role: data.role,
+              departmentId: data.departmentId,
+              status: "PLANNED"
+            }
           }
         }
       });
@@ -41,8 +47,13 @@ export const agentRepository = {
     });
   },
 
-  update(actorId: string, id: string, before: { name: string; provider: string; role: string; departmentId: string; status: string }, data: Prisma.AgentUncheckedUpdateInput) {
-    return prisma.$transaction(async tx => {
+  update(
+    actorId: string,
+    id: string,
+    before: { name: string; provider: string; role: string; departmentId: string; status: string },
+    data: Prisma.AgentUncheckedUpdateInput
+  ) {
+    return prisma.$transaction(async (tx) => {
       const result = await tx.agent.update({ where: { id }, data });
       await tx.auditEvent.create({
         data: {
@@ -73,7 +84,7 @@ export const agentRepository = {
   },
 
   disable(actorId: string, id: string, beforeStatus: string) {
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       await tx.agent.update({ where: { id }, data: { status: "DISABLED" } });
       await raiseAlert("agent_disabled", actorId, id, { previousStatus: beforeStatus });
       await tx.auditEvent.create({

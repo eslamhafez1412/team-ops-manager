@@ -2,20 +2,22 @@
 // manifest can never point at a stale or missing APK.
 //
 // Usage: node scripts/publish-update.mjs <path-to.apk>
-import { readFile, writeFile, copyFile, mkdir, stat } from "node:fs/promises";
+import { readFile, copyFile, mkdir, stat } from "node:fs/promises";
 import { createHash } from "node:crypto";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 
 const BASE_URL = process.env.APP_BASE_URL ?? "https://api.example.com";
 
 const args = process.argv.slice(2);
-const apkPath = args.find(a => !a.startsWith("--"));
+const apkPath = args.find((a) => !a.startsWith("--"));
 const flag = (name) => {
   const i = args.indexOf(`--${name}`);
   return i >= 0 ? args[i + 1] : undefined;
 };
 if (!apkPath) {
-  console.error("usage: node scripts/publish-update.mjs <path-to.apk> [--version-code N] [--version-name X.Y.Z]");
+  console.error(
+    "usage: node scripts/publish-update.mjs <path-to.apk> [--version-code N] [--version-name X.Y.Z]"
+  );
   process.exit(1);
 }
 
@@ -37,7 +39,7 @@ if (!versionName) throw new Error("could not determine versionName");
 if (overrideCode !== undefined || overrideName !== undefined) {
   console.warn(
     `WARNING: publishing ${versionName} (${versionCode}) while android/app/build.gradle.kts says ` +
-    `${gradleName} (${gradleCode}). The manifest will describe the APK being published, not the build file.`
+      `${gradleName} (${gradleCode}). The manifest will describe the APK being published, not the build file.`
   );
 }
 
@@ -68,12 +70,18 @@ const envValues = [
   ["UPDATE_APK_FILE", fileName]
 ];
 for (const [key, value] of envValues) {
-  execFileSync("npx", ["--yes", "vercel@latest", "env", "add", key, "production", "--force", "--project", "team-ops-manager"], {
-    input: value + "\n",
-    stdio: ["pipe", "inherit", "inherit"]
-  });
+  execFileSync(
+    "npx",
+    ["--yes", "vercel@latest", "env", "add", key, "production", "--force", "--project", "team-ops-manager"],
+    {
+      input: value + "\n",
+      stdio: ["pipe", "inherit", "inherit"]
+    }
+  );
 }
 console.log(`set ${envValues.map(([k, v]) => `${k}=${v}`).join(" ")}`);
 
-console.log(`published ${fileName} (${(await stat(apkPath)).size} bytes) -> ${BASE_URL}/download/${fileName}`);
+console.log(
+  `published ${fileName} (${(await stat(apkPath)).size} bytes) -> ${BASE_URL}/download/${fileName}`
+);
 console.log(`manifest versionCode=${versionCode} versionName=${versionName} sha256=${sha256}`);

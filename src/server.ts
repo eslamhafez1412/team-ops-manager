@@ -21,9 +21,7 @@ type ApiHandler = (req: VercelRequest, res: VercelResponse) => unknown;
 
 function bridge(handler: ApiHandler): RequestHandler {
   return (req, res, next) => {
-    Promise.resolve(
-      handler(req as unknown as VercelRequest, res as unknown as VercelResponse)
-    ).catch(next);
+    Promise.resolve(handler(req as unknown as VercelRequest, res as unknown as VercelResponse)).catch(next);
   };
 }
 
@@ -32,9 +30,10 @@ app.disable("x-powered-by");
 app.use(express.json({ limit: "1mb" }));
 // Phase 2.2/2.3: every request carries an id, and every log line and error repeats it.
 app.use((req, res, next) => {
-  const requestId = typeof req.headers["x-request-id"] === "string" && req.headers["x-request-id"].trim()
-    ? req.headers["x-request-id"].trim().slice(0, 100)
-    : randomUUID();
+  const requestId =
+    typeof req.headers["x-request-id"] === "string" && req.headers["x-request-id"].trim()
+      ? req.headers["x-request-id"].trim().slice(0, 100)
+      : randomUUID();
   req.headers["x-request-id"] = requestId;
   res.setHeader("X-Request-Id", requestId);
   next();
@@ -77,7 +76,9 @@ app.use((_req, res) => {
 const errorHandler: ErrorRequestHandler = (error, req, res, _next) => {
   const requestId = typeof req.headers["x-request-id"] === "string" ? req.headers["x-request-id"] : "";
   logger.error({ requestId, err: error }, "unhandled server error");
-  res.status(500).json({ code: "INTERNAL_ERROR", message: "An unexpected server error occurred.", requestId });
+  res
+    .status(500)
+    .json({ code: "INTERNAL_ERROR", message: "An unexpected server error occurred.", requestId });
 };
 app.use(errorHandler);
 

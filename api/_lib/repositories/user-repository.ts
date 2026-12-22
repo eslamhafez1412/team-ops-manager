@@ -38,7 +38,9 @@ async function redactHistoricalIdentity(
 
     await tx.auditEvent.update({
       where: { id: event.id },
-      data: { details: { ...details, after: { ...details?.after, email: REDACTED_MARKER } } as Prisma.InputJsonValue }
+      data: {
+        details: { ...details, after: { ...details?.after, email: REDACTED_MARKER } } as Prisma.InputJsonValue
+      }
     });
     await tx.auditEvent.create({
       data: {
@@ -63,7 +65,9 @@ async function redactHistoricalIdentity(
 export const userRepository = {
   list(includeDeleted: boolean, take = 200, skip = 0) {
     return prisma.user.findMany({
-      where: includeDeleted ? {} : { NOT: { email: { endsWith: DELETED_EMAIL_DOMAIN, mode: "insensitive" } } },
+      where: includeDeleted
+        ? {}
+        : { NOT: { email: { endsWith: DELETED_EMAIL_DOMAIN, mode: "insensitive" } } },
       orderBy: [{ role: "asc" }, { displayName: "asc" }],
       take,
       skip,
@@ -76,7 +80,10 @@ export const userRepository = {
   },
 
   findByEmail(email: string) {
-    return prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } });
+    return prisma.user.findFirst({
+      where: { email: { equals: email, mode: "insensitive" } },
+      select: { id: true }
+    });
   },
 
   findActive(id: string) {
@@ -94,8 +101,16 @@ export const userRepository = {
     return prisma.user.findFirst({
       where: { email: { equals: email, mode: "insensitive" } },
       select: {
-        id: true, displayName: true, email: true, role: true, active: true,
-        authSubject: true, passwordHash: true, failedLoginCount: true, lockedUntil: true, tokenVersion: true
+        id: true,
+        displayName: true,
+        email: true,
+        role: true,
+        active: true,
+        authSubject: true,
+        passwordHash: true,
+        failedLoginCount: true,
+        lockedUntil: true,
+        tokenVersion: true
       }
     });
   },
@@ -105,10 +120,16 @@ export const userRepository = {
   },
 
   resetLoginAndAudit(userId: string) {
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { failedLoginCount: 0, lockedUntil: null } });
       await tx.auditEvent.create({
-        data: { actorId: userId, action: "auth.login", entityType: "user", entityId: userId, details: { method: "password" } }
+        data: {
+          actorId: userId,
+          action: "auth.login",
+          entityType: "user",
+          entityId: userId,
+          details: { method: "password" }
+        }
       });
     });
   },
@@ -121,7 +142,7 @@ export const userRepository = {
   },
 
   applyNewPassword(userId: string, passwordHash: string) {
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const row = await tx.user.update({
         where: { id: userId },
         data: {
@@ -148,11 +169,11 @@ export const userRepository = {
   redactHistoricalIdentity,
 
   redactHistoricalIdentityFor(actorId: string, userId: string) {
-    return prisma.$transaction(tx => redactHistoricalIdentity(tx, actorId, userId));
+    return prisma.$transaction((tx) => redactHistoricalIdentity(tx, actorId, userId));
   },
 
   create(actorId: string, data: { displayName: string; email: string; role: string; passwordHash: string }) {
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const row = await tx.user.create({
         data: {
           displayName: data.displayName,
@@ -170,7 +191,10 @@ export const userRepository = {
           action: "user.created",
           entityType: "user",
           entityId: row.id,
-          details: { before: null, after: { displayName: row.displayName, email: row.email, role: row.role, active: row.active } }
+          details: {
+            before: null,
+            after: { displayName: row.displayName, email: row.email, role: row.role, active: row.active }
+          }
         }
       });
       return row;
@@ -183,7 +207,7 @@ export const userRepository = {
     before: { displayName: string; email: string; role: string; active: boolean },
     data: { role?: string; active?: boolean }
   ) {
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const row = await tx.user.update({ where: { id }, data: data as never, select: publicUser });
       await tx.auditEvent.create({
         data: {
@@ -192,7 +216,12 @@ export const userRepository = {
           entityType: "user",
           entityId: id,
           details: {
-            before: { displayName: before.displayName, email: before.email, role: before.role, active: before.active },
+            before: {
+              displayName: before.displayName,
+              email: before.email,
+              role: before.role,
+              active: before.active
+            },
             after: { displayName: row.displayName, email: row.email, role: row.role, active: row.active }
           }
         }
@@ -205,7 +234,7 @@ export const userRepository = {
   },
 
   eraseWithAudit(actorId: string, target: { id: string; role: string; active: boolean }) {
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const redactedEvents = await redactHistoricalIdentity(tx, actorId, target.id);
       const row = await tx.user.update({
         where: { id: target.id },

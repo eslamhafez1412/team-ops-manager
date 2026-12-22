@@ -13,9 +13,7 @@ function getId(value: string | string[] | undefined): string | null {
 }
 
 function readBody(value: unknown): Body | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Body
-    : null;
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Body) : null;
 }
 
 async function handler(req: VercelRequest, res: VercelResponse) {
@@ -34,7 +32,16 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ departments });
     }
 
-    if (!(await requirePermission(req, res, user, "departments.manage", "Only the owner can change the organization structure."))) return;
+    if (
+      !(await requirePermission(
+        req,
+        res,
+        user,
+        "departments.manage",
+        "Only the owner can change the organization structure."
+      ))
+    )
+      return;
 
     const body = readBody(req.body);
     if (!body) return res.status(400).json({ error: "A JSON object body is required." });
@@ -47,7 +54,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ error: "nameAr is required and must be at most 120 characters." });
       }
 
-      const department = await departmentRepository.create(user.id, { nameAr, description: description || null });
+      const department = await departmentRepository.create(user.id, {
+        nameAr,
+        description: description || null
+      });
       return res.status(201).json({ department });
     }
 
@@ -92,7 +102,6 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       await departmentRepository.archive(user.id, id, before.nameAr);
       return res.status(200).json({ archived: true, id });
     }
-
   } catch (error) {
     if (error instanceof ApiError) throw error;
     return res.status(500).json({ error: "The department request could not be completed." });

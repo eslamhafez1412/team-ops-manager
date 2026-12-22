@@ -1,8 +1,8 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { isOwner, requireUser } from "../_lib/auth.js";
 import { requirePermission } from "../_lib/rbac.js";
-import { ApiError, badRequest, conflict, notFound, withRequest } from "../_lib/http.js";
-import { userRepository, publicUser } from "../_lib/repositories/user-repository.js";
+import { badRequest, conflict, notFound, withRequest } from "../_lib/http.js";
+import { userRepository } from "../_lib/repositories/user-repository.js";
 import { hashPassword } from "../_lib/password.js";
 import { parse } from "../_lib/validate.js";
 import { page } from "../_lib/pagination.js";
@@ -12,8 +12,15 @@ import { createUserSchema, updateUserSchema } from "../_lib/schemas.js";
  * Phase 2.1: the route validates and authorises; every query goes through
  * userRepository, so no Prisma statement is written here.
  */
-const assignableRoles = ["COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"] as const;
-type AssignableRole = typeof assignableRoles[number];
+const assignableRoles = [
+  "COORDINATOR",
+  "AGENT",
+  "REVIEWER",
+  "AUDITOR",
+  "DEPARTMENT_MANAGER",
+  "MANAGER"
+] as const;
+type AssignableRole = (typeof assignableRoles)[number];
 const ROLE_LIST = "COORDINATOR, AGENT, REVIEWER, AUDITOR, DEPARTMENT_MANAGER or MANAGER";
 const methods = ["GET", "POST", "PATCH", "DELETE"];
 
@@ -39,14 +46,24 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   if (!user) return;
 
   if (req.method === "GET") {
-    if (!(await requirePermission(req, res, user, "users.read", "Only the owner or coordinator can list accounts."))) return;
+    if (
+      !(await requirePermission(
+        req,
+        res,
+        user,
+        "users.read",
+        "Only the owner or coordinator can list accounts."
+      ))
+    )
+      return;
     const includeDeleted = isOwner(user.role) && req.query.includeDeleted === "true";
     const pager = page(req, { defaultSize: 100 });
     const users = await userRepository.list(includeDeleted, pager.take, pager.skip);
     return res.status(200).json({ users, count: users.length, limit: pager.limit, offset: pager.offset });
   }
 
-  if (!(await requirePermission(req, res, user, "users.manage", "Only the owner can manage accounts."))) return;
+  if (!(await requirePermission(req, res, user, "users.manage", "Only the owner can manage accounts.")))
+    return;
 
   if (req.method === "DELETE") {
     const targetId = typeof req.query.id === "string" ? req.query.id.trim() : "";
@@ -60,7 +77,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (userRepository.isDeletedEmail(target.email)) {
       const redacted = await userRepository.redactHistoricalIdentityFor(user.id, target.id);
-      return res.status(200).json({ deleted: true, id: target.id, alreadyDeleted: true, redactedEvents: redacted });
+      return res
+        .status(200)
+        .json({ deleted: true, id: target.id, alreadyDeleted: true, redactedEvents: redacted });
     }
 
     const pending = await userRepository.pendingApprovalsFor(target.id);
@@ -68,16 +87,19 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       throw conflict(
         "This account is named on an approval request that is still waiting for a decision. Decide it before deleting the account.",
         "PENDING_APPROVAL",
-        { pendingApprovalIds: pending.map(a => a.id) }
+        { pendingApprovalIds: pending.map((a) => a.id) }
       );
     }
 
     const erased = await userRepository.eraseWithAudit(user.id, target);
-    return res.status(200).json({ deleted: true, id: erased.row.id, user: erased.row, redactedEvents: erased.redactedEvents });
+    return res
+      .status(200)
+      .json({ deleted: true, id: erased.row.id, user: erased.row, redactedEvents: erased.redactedEvents });
   }
 
   const body = (req.body ?? null) as Body | null;
-  if (!body || typeof body !== "object" || Array.isArray(body)) throw badRequest("A JSON object body is required.");
+  if (!body || typeof body !== "object" || Array.isArray(body))
+    throw badRequest("A JSON object body is required.");
 
   if (req.method === "POST") {
     parse(createUserSchema, body);
@@ -88,9 +110,11 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (!displayName) throw badRequest("displayName is required and must be at most 120 characters.");
     if (!rawEmail || !isEmail(rawEmail)) throw badRequest("A valid email is required.");
-    if (password.length < 8 || password.length > 200) throw badRequest("The initial password must be between 8 and 200 characters.");
+    if (password.length < 8 || password.length > 200)
+      throw badRequest("The initial password must be between 8 and 200 characters.");
     if (role === "OWNER") throw badRequest("The OWNER role cannot be assigned when creating an account.");
-    if (!assignableRoles.includes(role as AssignableRole)) throw badRequest(`role must be one of ${ROLE_LIST}.`);
+    if (!assignableRoles.includes(role as AssignableRole))
+      throw badRequest(`role must be one of ${ROLE_LIST}.`);
 
     const email = rawEmail.toLowerCase();
     const existing = await userRepository.findByEmail(email);
@@ -112,7 +136,8 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   if (Object.hasOwn(body, "role")) {
     const role = typeof body.role === "string" ? body.role.trim().toUpperCase() : "";
     if (role === "OWNER") throw badRequest("The OWNER role cannot be assigned. There is exactly one owner.");
-    if (!assignableRoles.includes(role as AssignableRole)) throw badRequest(`role must be one of ${ROLE_LIST}.`);
+    if (!assignableRoles.includes(role as AssignableRole))
+      throw badRequest(`role must be one of ${ROLE_LIST}.`);
     data.role = role as AssignableRole;
   }
   if (Object.hasOwn(body, "active")) {

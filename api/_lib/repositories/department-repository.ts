@@ -26,7 +26,7 @@ export const departmentRepository = {
   },
 
   create(actorId: string, data: { nameAr: string; description: string | null }) {
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const created = await tx.department.create({ data });
       await tx.auditEvent.create({
         data: {
@@ -41,8 +41,13 @@ export const departmentRepository = {
     });
   },
 
-  update(actorId: string, id: string, before: { nameAr: string; description: string | null }, data: Prisma.DepartmentUpdateInput) {
-    return prisma.$transaction(async tx => {
+  update(
+    actorId: string,
+    id: string,
+    before: { nameAr: string; description: string | null },
+    data: Prisma.DepartmentUpdateInput
+  ) {
+    return prisma.$transaction(async (tx) => {
       const updated = await tx.department.update({ where: { id }, data });
       await tx.auditEvent.create({
         data: {
@@ -61,7 +66,7 @@ export const departmentRepository = {
   },
 
   archive(actorId: string, id: string, nameAr: string) {
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       await tx.department.update({ where: { id }, data: { active: false } });
       await raiseAlert("department_archived", actorId, id, { nameAr });
       await tx.auditEvent.create({

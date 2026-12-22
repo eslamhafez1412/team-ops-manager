@@ -2,8 +2,14 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { Pool } from "pg";
 import { requireUser } from "../../_lib/auth.js";
 import {
-  autoLink, fetchSnapshot, mapToMirror, mintAvatarToken, previewModel, validateSnapshot,
-  verifyAvatarToken, type DirectorySnapshot
+  autoLink,
+  fetchSnapshot,
+  mapToMirror,
+  mintAvatarToken,
+  previewModel,
+  validateSnapshot,
+  verifyAvatarToken,
+  type DirectorySnapshot
 } from "../../_lib/directory-connector.js";
 
 // One function, five modes, because the Hobby plan caps a deployment at 12
@@ -117,7 +123,7 @@ async function migrate(res: VercelResponse) {
   if (!password) return res.status(503).json({ error: "DIRECTORY_SYNC_PASSWORD is not configured." });
 
   const applied: string[] = [];
-  await withPool(admin, async pool => {
+  await withPool(admin, async (pool) => {
     for (const statement of [...DDL_V1, ...DDL_V2, ...GRANTS]) {
       await pool.query(statement);
       applied.push(statement.split("\n")[0]!.trim().slice(0, 64));
@@ -126,7 +132,7 @@ async function migrate(res: VercelResponse) {
     await pool.query(`ALTER ROLE directory_sync WITH LOGIN PASSWORD '${password.replace(/'/g, "''")}'`);
   });
 
-  const columns = await withPool(admin, async pool => {
+  const columns = await withPool(admin, async (pool) => {
     const { rows } = await pool.query<{ table_name: string; column_name: string }>(
       `SELECT table_name, column_name FROM information_schema.columns
         WHERE table_schema = 'public' AND table_name LIKE 'directory\\_%'
@@ -134,7 +140,7 @@ async function migrate(res: VercelResponse) {
     );
     return rows;
   });
-  const tables = [...new Set(columns.map(row => row.table_name))];
+  const tables = [...new Set(columns.map((row) => row.table_name))];
 
   return res.status(200).json({ ok: true, applied, directoryTables: tables, columnCount: columns.length });
 }
@@ -143,9 +149,12 @@ async function verifyPrivileges(res: VercelResponse) {
   const connection = syncConnectionString();
   if (!connection) return res.status(503).json({ error: "The sync database role is not configured." });
 
-  const rows = await withPool(connection, async pool => {
+  const rows = await withPool(connection, async (pool) => {
     const result: { table: string; kind: string; privileges: Record<string, boolean> }[] = [];
-    for (const [kind, tables] of [["manager", MANAGER_TABLES], ["mirror", MIRROR_TABLES]] as const) {
+    for (const [kind, tables] of [
+      ["manager", MANAGER_TABLES],
+      ["mirror", MIRROR_TABLES]
+    ] as const) {
       for (const table of tables) {
         const record: Record<string, boolean> = {};
         for (const privilege of PRIVILEGES) {
@@ -161,8 +170,8 @@ async function verifyPrivileges(res: VercelResponse) {
     return result;
   });
 
-  const leaks = rows.filter(row => row.kind === "manager" && Object.values(row.privileges).some(Boolean));
-  return res.status(200).json({ ok: leaks.length === 0, rows, leaks: leaks.map(row => row.table) });
+  const leaks = rows.filter((row) => row.kind === "manager" && Object.values(row.privileges).some(Boolean));
+  return res.status(200).json({ ok: leaks.length === 0, rows, leaks: leaks.map((row) => row.table) });
 }
 
 async function sync(res: VercelResponse) {
@@ -190,7 +199,7 @@ async function sync(res: VercelResponse) {
   // every write below still goes through directory_sync.
   const admin = adminConnectionString();
   const candidates = admin
-    ? await withPool(admin, async pool => {
+    ? await withPool(admin, async (pool) => {
         // This project's User table stores the name as displayName.
         const users = await pool.query<{ id: string; name: string }>(
           'SELECT id, "displayName" AS name FROM "User" WHERE active = true'
@@ -203,7 +212,7 @@ async function sync(res: VercelResponse) {
       })
     : { users: [], agents: [] };
 
-  const summary = await withPool(connection, async pool => {
+  const summary = await withPool(connection, async (pool) => {
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
@@ -215,8 +224,17 @@ async function sync(res: VercelResponse) {
              title=EXCLUDED.title, role_codes=EXCLUDED.role_codes, dept_codes=EXCLUDED.dept_codes,
              active=EXCLUDED.active, availability=EXCLUDED.availability,
              avatar_version=EXCLUDED.avatar_version, synced_at=now()`,
-          [member.directory_id, member.name, member.kind, member.title, member.role_codes,
-           member.dept_codes, member.active, member.availability, member.avatar_version]
+          [
+            member.directory_id,
+            member.name,
+            member.kind,
+            member.title,
+            member.role_codes,
+            member.dept_codes,
+            member.active,
+            member.availability,
+            member.avatar_version
+          ]
         );
       }
       for (const task of mapped.tasks) {
@@ -228,8 +246,18 @@ async function sync(res: VercelResponse) {
              assignee_directory_id=EXCLUDED.assignee_directory_id, assignee_name=EXCLUDED.assignee_name,
              dept_codes=EXCLUDED.dept_codes, due_at=EXCLUDED.due_at, updated_at=EXCLUDED.updated_at,
              gone=false, synced_at=now()`,
-          [task.directory_id, task.title, task.status, task.status_code, task.project, task.assignee_directory_id,
-           task.assignee_name, task.dept_codes, task.due_at, task.updated_at]
+          [
+            task.directory_id,
+            task.title,
+            task.status,
+            task.status_code,
+            task.project,
+            task.assignee_directory_id,
+            task.assignee_name,
+            task.dept_codes,
+            task.due_at,
+            task.updated_at
+          ]
         );
       }
       await client.query(
@@ -247,7 +275,9 @@ async function sync(res: VercelResponse) {
       // other. Only her own output stays private, and that never reaches the
       // mirror. Set DIRECTORY_PRIVATE_AGENTS to hide a member row again.
       const privateNames = (process.env.DIRECTORY_PRIVATE_AGENTS ?? "")
-        .split(",").map(name => name.trim().toLowerCase()).filter(Boolean);
+        .split(",")
+        .map((name) => name.trim().toLowerCase())
+        .filter(Boolean);
       await client.query(
         `UPDATE directory_member
             SET is_private = (lower(btrim(name)) = ANY($1::text[]))
@@ -266,10 +296,10 @@ async function sync(res: VercelResponse) {
         "SELECT directory_id, manager_user_id, manager_agent_id FROM directory_member"
       );
       const linkState = new Map<string, Record<string, unknown>>(
-        linked.map(row => [String(row.directory_id), row])
+        linked.map((row) => [String(row.directory_id), row])
       );
       const links = autoLink(
-        mapped.members.map(member => ({
+        mapped.members.map((member) => ({
           ...member,
           manager_user_id: (linkState.get(member.directory_id)?.manager_user_id as string | null) ?? null,
           manager_agent_id: (linkState.get(member.directory_id)?.manager_agent_id as string | null) ?? null
@@ -305,7 +335,9 @@ async function sync(res: VercelResponse) {
     }
   });
 
-  return res.status(200).json({ ok: true, rev: snapshot.rev, counts: snapshot.counts ?? null, links: summary });
+  return res
+    .status(200)
+    .json({ ok: true, rev: snapshot.rev, counts: snapshot.counts ?? null, links: summary });
 }
 
 async function preview(req: VercelRequest, res: VercelResponse, isOwner: boolean) {
@@ -322,7 +354,7 @@ async function preview(req: VercelRequest, res: VercelResponse, isOwner: boolean
     ? "WHERE gone = false"
     : "WHERE gone = false AND (is_private = false OR revealed_at IS NOT NULL)";
 
-  const model = await withPool(connection, async pool => {
+  const model = await withPool(connection, async (pool) => {
     const snapshot = await pool.query<{ rev: number; fetched_at: Date }>(
       "SELECT rev, fetched_at FROM directory_snapshot WHERE id = 1"
     );
@@ -338,7 +370,7 @@ async function preview(req: VercelRequest, res: VercelResponse, isOwner: boolean
          FROM directory_task ${taskFilter} ORDER BY due_at NULLS LAST`
     );
     const base = previewModel(snapshot.rows[0], members.rows, tasks.rows);
-    const rows = members.rows.map(row => ({
+    const rows = members.rows.map((row) => ({
       ...row,
       linked_to: row.manager_agent_id ? "agent" : row.manager_user_id ? "user" : null,
       avatar_url:
@@ -361,7 +393,7 @@ async function avatar(req: VercelRequest, res: VercelResponse) {
 
   const id = String(req.query.id ?? "");
   const token = String(req.query.t ?? "");
-  const version = await withPool(connection, async pool => {
+  const version = await withPool(connection, async (pool) => {
     const { rows } = await pool.query<{ avatar_version: string | null }>(
       "SELECT avatar_version FROM directory_member WHERE directory_id = $1",
       [id]
@@ -387,32 +419,40 @@ async function reveal(req: VercelRequest, res: VercelResponse, actorId: string) 
   const connection = syncConnectionString();
   if (!connection) return res.status(503).json({ error: "The sync database role is not configured." });
 
-  const body = (typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body ?? {}) as {
-    kind?: string; id?: string; reveal?: boolean; private?: boolean;
+  const body = (typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body ?? {})) as {
+    kind?: string;
+    id?: string;
+    reveal?: boolean;
+    private?: boolean;
   };
   const kind = body.kind === "task" ? "task" : body.kind === "member" ? "member" : null;
   const id = typeof body.id === "string" ? body.id : "";
-  if (!kind || !id) return res.status(400).json({ error: "kind must be member or task, and id is required." });
+  if (!kind || !id)
+    return res.status(400).json({ error: "kind must be member or task, and id is required." });
   const table = kind === "task" ? "directory_task" : "directory_member";
 
   // private:true hides one row from everyone but the owner (and clears any reveal).
   // reveal:true shows one already-private row; reveal:false hides it again.
-  const statement = body.private === true
-    ? `UPDATE ${table} SET is_private = true, revealed_at = NULL, revealed_by = NULL WHERE directory_id = $1`
-    : body.private === false
-      ? `UPDATE ${table} SET is_private = false, revealed_at = NULL, revealed_by = NULL WHERE directory_id = $1`
-      : `UPDATE ${table} SET revealed_at = $2, revealed_by = $3 WHERE directory_id = $1`;
-  const values = body.private === true || body.private === false
-    ? [id]
-    : [id, body.reveal === false ? null : new Date().toISOString(), body.reveal === false ? null : actorId];
+  const statement =
+    body.private === true
+      ? `UPDATE ${table} SET is_private = true, revealed_at = NULL, revealed_by = NULL WHERE directory_id = $1`
+      : body.private === false
+        ? `UPDATE ${table} SET is_private = false, revealed_at = NULL, revealed_by = NULL WHERE directory_id = $1`
+        : `UPDATE ${table} SET revealed_at = $2, revealed_by = $3 WHERE directory_id = $1`;
+  const values =
+    body.private === true || body.private === false
+      ? [id]
+      : [id, body.reveal === false ? null : new Date().toISOString(), body.reveal === false ? null : actorId];
 
-  const changed = await withPool(connection, async pool => {
+  const changed = await withPool(connection, async (pool) => {
     const { rowCount } = await pool.query(statement, values);
     return rowCount ?? 0;
   });
 
   if (!changed) return res.status(404).json({ error: "That mirrored row does not exist." });
-  return res.status(200).json({ ok: true, kind, id, private: body.private ?? null, reveal: body.reveal ?? null });
+  return res
+    .status(200)
+    .json({ ok: true, kind, id, private: body.private ?? null, reveal: body.reveal ?? null });
 }
 
 // One-time, INIT_TOKEN guarded: give the owner's private agent a real row in the
@@ -420,21 +460,30 @@ async function reveal(req: VercelRequest, res: VercelResponse, actorId: string) 
 async function seedPrivateAgent(req: VercelRequest, res: VercelResponse) {
   const admin = adminConnectionString();
   if (!admin) return res.status(503).json({ error: "The database is not configured." });
-  const body = (typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body ?? {}) as {
-    name?: string; departmentNameAr?: string; provider?: string; role?: string; description?: string;
+  const body = (typeof req.body === "string" ? JSON.parse(req.body || "{}") : (req.body ?? {})) as {
+    name?: string;
+    departmentNameAr?: string;
+    provider?: string;
+    role?: string;
+    description?: string;
   };
   const name = (body.name ?? "Ozo").trim();
   const departmentNameAr = (body.departmentNameAr ?? "خاص").trim();
   const provider = (body.provider ?? "directory").trim();
   // The owner's own words for what she does; stored on the agent row as given.
   const role = (body.role ?? "سكرتيرة خاصة ليا — تنسيق مواعيد، ترتيب مهام").trim();
-  if (!name || !departmentNameAr) return res.status(400).json({ error: "name and departmentNameAr are required." });
+  if (!name || !departmentNameAr)
+    return res.status(400).json({ error: "name and departmentNameAr are required." });
 
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "private";
+  const slug =
+    name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "private";
   const departmentId = `dept-private-${slug}`.slice(0, 60);
   const agentId = `agent-private-${slug}`.slice(0, 60);
 
-  const result = await withPool(admin, async pool => {
+  const result = await withPool(admin, async (pool) => {
     await pool.query(
       `INSERT INTO "Department" (id, "nameAr", description, active, "isPrivate", "createdAt")
        VALUES ($1,$2,$3,true,true,now())
@@ -446,7 +495,14 @@ async function seedPrivateAgent(req: VercelRequest, res: VercelResponse) {
        VALUES ($1,$2,true,$3,$4,'PLANNED'::"AgentConnectionStatus",$5,$6::jsonb,now(),now())
        ON CONFLICT (id) DO UPDATE SET "isPrivate" = true, "departmentId" = EXCLUDED."departmentId",
          name = EXCLUDED.name, role = EXCLUDED.role, capabilities = EXCLUDED.capabilities`,
-      [agentId, name, provider, role, departmentId, JSON.stringify({ description: (body.description ?? role).trim(), source: "directory", private: true })]
+      [
+        agentId,
+        name,
+        provider,
+        role,
+        departmentId,
+        JSON.stringify({ description: (body.description ?? role).trim(), source: "directory", private: true })
+      ]
     );
     const { rows } = await pool.query<{ id: string; name: string; isPrivate: boolean }>(
       'SELECT id, name, "isPrivate" FROM "Agent" WHERE id = $1',
@@ -488,7 +544,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     try {
       return await avatar(req, res);
     } catch (error) {
-      return res.status(502).json({ error: "The avatar could not be fetched.", detail: (error as Error).message });
+      return res
+        .status(502)
+        .json({ error: "The avatar could not be fetched.", detail: (error as Error).message });
     }
   }
 
@@ -523,8 +581,13 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       return await preview(req, res, user.role === "OWNER");
     }
-    return res.status(400).json({ error: "mode must be sync, preview, reveal, avatar, migrate, seed or verify." });
+    return res
+      .status(400)
+      .json({ error: "mode must be sync, preview, reveal, avatar, migrate, seed or verify." });
   } catch (error) {
-    return res.status(500).json({ error: "The Directory bridge request could not be completed.", detail: (error as Error).message });
+    return res.status(500).json({
+      error: "The Directory bridge request could not be completed.",
+      detail: (error as Error).message
+    });
   }
 }

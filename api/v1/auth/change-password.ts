@@ -56,9 +56,14 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     // Phase 2.1: the write lives in the repository; the route keeps the policy.
     const row = await userRepository.applyNewPassword(user.id, passwordHash);
     const revoked = await revokeAllSessions(prisma, user.id);
-    const session = revoked >= 0
-      ? await issueSession(prisma, { id: user.id, authSubject: stored.authSubject, tokenVersion: row.tokenVersion }, ua)
-      : null;
+    const session =
+      revoked >= 0
+        ? await issueSession(
+            prisma,
+            { id: user.id, authSubject: stored.authSubject, tokenVersion: row.tokenVersion },
+            ua
+          )
+        : null;
     if (!session) {
       return res.status(503).json({ error: "Authentication service is not configured." });
     }

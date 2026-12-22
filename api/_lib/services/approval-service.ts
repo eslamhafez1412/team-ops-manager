@@ -2,7 +2,10 @@ import type { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
 import { approvalRepository } from "../repositories/approval-repository.js";
 import { decideApproval } from "../../../src/core/approval-policy.js";
-import type { ApprovalRequest as CoreApproval, ApprovalStatus as CoreApprovalStatus } from "../../../src/core/types.js";
+import type {
+  ApprovalRequest as CoreApproval,
+  ApprovalStatus as CoreApprovalStatus
+} from "../../../src/core/types.js";
 import { conflict, notFound, forbidden } from "../http.js";
 import { updateApprovalWithVersion } from "../concurrency.js";
 
@@ -65,7 +68,7 @@ export const approvalService = {
     const existing = await approvalRepository.pendingForTask(input.taskId);
     if (existing) throw conflict("This task already has a pending approval request.");
 
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const created = await tx.approvalRequest.create({
         data: { taskId: input.taskId, requestedBy: actor.id, reason: input.reason }
       });
@@ -77,14 +80,21 @@ export const approvalService = {
           entityId: created.id,
           taskId: input.taskId,
           approvalId: created.id,
-          details: { before: null, after: { taskId: input.taskId, reason: input.reason, status: created.status } }
+          details: {
+            before: null,
+            after: { taskId: input.taskId, reason: input.reason, status: created.status }
+          }
         }
       });
       return created;
     });
   },
 
-  async decide(actor: ApprovalActor, id: string, input: { version?: number | undefined; approved: boolean; decisionNote: string }) {
+  async decide(
+    actor: ApprovalActor,
+    id: string,
+    input: { version?: number | undefined; approved: boolean; decisionNote: string }
+  ) {
     const before = await approvalRepository.findById(id);
     if (!before) throw notFound("Approval request not found.");
     const stored = before as unknown as StoredApproval;
@@ -110,7 +120,7 @@ export const approvalService = {
     }
     if (decided.status === "pending") throw forbidden("The approval could not be decided.");
 
-    return prisma.$transaction(async tx => {
+    return prisma.$transaction(async (tx) => {
       const updated = await updateApprovalWithVersion<StoredApproval>(tx, id, stored.version, {
         status: input.approved ? "APPROVED" : "REJECTED",
         decidedById: actor.id,
@@ -125,7 +135,10 @@ export const approvalService = {
           entityId: id,
           taskId: updated.taskId,
           approvalId: id,
-          details: { before: { status: stored.status }, after: { status: updated.status, decisionNote: input.decisionNote } }
+          details: {
+            before: { status: stored.status },
+            after: { status: updated.status, decisionNote: input.decisionNote }
+          }
         }
       });
       return updated;

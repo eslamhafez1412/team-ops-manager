@@ -18,7 +18,7 @@ export class VersionConflictError extends ApiError {
       409,
       "VERSION_CONFLICT",
       `This ${entity} was changed by someone else while you were editing it. ` +
-      `Reload it and apply your change again.`,
+        `Reload it and apply your change again.`,
       { expectedVersion, currentVersion }
     );
     this.name = "VersionConflictError";
@@ -61,7 +61,11 @@ export function updateTaskWithVersion<T extends { version: number }>(
     "task",
     expectedVersion,
     () => tx.task.findUnique({ where: { id } }) as unknown as Promise<T | null>,
-    () => tx.task.updateMany({ where: { id, version: expectedVersion }, data: { ...data, version: { increment: 1 } } })
+    () =>
+      tx.task.updateMany({
+        where: { id, version: expectedVersion },
+        data: { ...data, version: { increment: 1 } }
+      })
   );
 }
 
@@ -76,7 +80,11 @@ export function updateApprovalWithVersion<T extends { version: number }>(
     "approval",
     expectedVersion,
     () => tx.approvalRequest.findUnique({ where: { id } }) as unknown as Promise<T | null>,
-    () => tx.approvalRequest.updateMany({ where: { id, version: expectedVersion }, data: { ...data, version: { increment: 1 } } })
+    () =>
+      tx.approvalRequest.updateMany({
+        where: { id, version: expectedVersion },
+        data: { ...data, version: { increment: 1 } }
+      })
   );
 }
 

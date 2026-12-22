@@ -14,7 +14,9 @@ const DEFAULT_REFRESH_DAYS = 30;
 const MIN_REFRESH_DAYS = 1;
 const MAX_REFRESH_DAYS = 90;
 
-export function resolveRefreshDays(raw: string | undefined = process.env.AUTH_REFRESH_TOKEN_TTL_DAYS): number {
+export function resolveRefreshDays(
+  raw: string | undefined = process.env.AUTH_REFRESH_TOKEN_TTL_DAYS
+): number {
   const text = (raw ?? "").trim();
   if (!text) return DEFAULT_REFRESH_DAYS;
   const parsed = Number(text);
@@ -115,7 +117,7 @@ export async function rotateSession(rawToken: string, userAgent?: string | null)
   const secret = requireSecret();
   if (!secret) return { ok: false, reason: "unconfigured" };
 
-  const result = await prisma.$transaction(async tx => {
+  const result = await prisma.$transaction(async (tx) => {
     const claimed = await tx.refreshToken.updateMany({
       where: { id: row.id, revokedAt: null },
       data: { revokedAt: new Date() }

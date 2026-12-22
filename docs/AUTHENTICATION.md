@@ -29,7 +29,8 @@ There is no third-party identity provider.
 | Variable | Purpose |
 | --- | --- |
 | `AUTH_JWT_SECRET` | HS256 signing key, at least 32 characters |
-| `AUTH_TOKEN_TTL_SECONDS` | Token lifetime, default 43200 (12 hours) |
+| `AUTH_ACCESS_TOKEN_TTL_SECONDS` | Access token lifetime in seconds, clamped to 900-1800, default 1200 (20 minutes) |
+| `AUTH_REFRESH_TOKEN_TTL_DAYS` | Refresh token lifetime in days, clamped to 1-90, default 30 |
 | `OWNER_EMAIL` / `OWNER_PASSWORD` / `OWNER_DISPLAY_NAME` | Used only by the one-time bootstrap to create the first owner |
 
 There is deliberately no public owner-registration endpoint.

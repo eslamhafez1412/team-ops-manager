@@ -9,14 +9,12 @@ import { page } from "../_lib/pagination.js";
 import { createAgentSchema, updateAgentSchema } from "../_lib/schemas.js";
 
 const statuses = ["PLANNED", "DISCONNECTED", "CONNECTED", "DISABLED"] as const;
-type AgentStatus = typeof statuses[number];
+type AgentStatus = (typeof statuses)[number];
 
 type Body = Record<string, unknown>;
 
 function readBody(value: unknown): Body | null {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? value as Body
-    : null;
+  return value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Body) : null;
 }
 
 function textField(value: unknown, max = 120): string | null {
@@ -43,7 +41,16 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ agents, limit: pager.limit, offset: pager.offset });
     }
 
-    if (!(await requirePermission(req, res, user, "agents.manage", "Only the owner can change agent assignments."))) return;
+    if (
+      !(await requirePermission(
+        req,
+        res,
+        user,
+        "agents.manage",
+        "Only the owner can change agent assignments."
+      ))
+    )
+      return;
 
     const body = readBody(req.body);
     if (!body) return res.status(400).json({ error: "A JSON object body is required." });
@@ -56,7 +63,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       const departmentId = textField(body.departmentId, 128);
       const suppliedId = textField(body.id, 128);
       if (suppliedId !== null && !/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/.test(suppliedId)) {
-        return res.status(400).json({ error: "id may contain only letters, digits, dashes and underscores." });
+        return res
+          .status(400)
+          .json({ error: "id may contain only letters, digits, dashes and underscores." });
       }
       const id = suppliedId ?? crypto.randomUUID();
 
@@ -68,7 +77,13 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       if (!department) return res.status(400).json({ error: "An active department is required." });
 
       const agent = await agentRepository.create(user.id, {
-        id, name, provider, role, departmentId, status: "PLANNED", capabilities: []
+        id,
+        name,
+        provider,
+        role,
+        departmentId,
+        status: "PLANNED",
+        capabilities: []
       });
       return res.status(201).json({ agent });
     }
@@ -93,7 +108,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       for (const field of ["name", "provider", "role"] as const) {
         if (Object.hasOwn(body, field)) {
           const value = textField(body[field]);
-          if (!value) return res.status(400).json({ error: field + " must be a non-empty string up to 120 characters." });
+          if (!value)
+            return res
+              .status(400)
+              .json({ error: field + " must be a non-empty string up to 120 characters." });
           data[field] = value;
         }
       }
@@ -106,7 +124,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         if (departmentId !== before.departmentId) {
           const openTasks = await agentRepository.openTaskCount(id);
           if (openTasks > 0) {
-            return res.status(409).json({ error: "This agent has open tasks. Finish or reassign them before changing its department." });
+            return res.status(409).json({
+              error: "This agent has open tasks. Finish or reassign them before changing its department."
+            });
           }
         }
         data.departmentId = departmentId;
@@ -139,7 +159,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
       if (before.status === "DISABLED") return res.status(200).json({ disabled: true, id });
       const openTasks = await agentRepository.openTaskCount(id);
       if (openTasks > 0) {
-        return res.status(409).json({ error: "This agent has open tasks. Finish or reassign them before disabling it." });
+        return res
+          .status(409)
+          .json({ error: "This agent has open tasks. Finish or reassign them before disabling it." });
       }
       await agentRepository.disable(user.id, id, before.status);
       return res.status(200).json({ disabled: true, id });

@@ -14,13 +14,21 @@ export type AlertKind =
   | "password_changed"
   | "access_denied";
 
-export async function raiseAlert(kind: AlertKind, actorId: string, entityId: string, details: Record<string, unknown>) {
+export async function raiseAlert(
+  kind: AlertKind,
+  actorId: string,
+  entityId: string,
+  details: Record<string, unknown>
+) {
   logger.warn({ alert: kind, actorId, entityId, ...details }, "sensitive operation");
   try {
     await auditRepository.record({
       actorId,
       action: `alert.${kind}`,
-      entityType: kind.startsWith("user") || kind === "role_changed" || kind === "password_changed" ? "user" : kind.split("_")[0]!,
+      entityType:
+        kind.startsWith("user") || kind === "role_changed" || kind === "password_changed"
+          ? "user"
+          : kind.split("_")[0]!,
       entityId,
       details: details as never
     });

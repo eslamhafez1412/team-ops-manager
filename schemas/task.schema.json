@@ -4,7 +4,16 @@
   "title": "Team Ops Task",
   "type": "object",
   "additionalProperties": false,
-  "required": ["id", "title", "department_id", "assignee_agent_id", "status", "created_at", "deliverable", "acceptance_criteria"],
+  "required": [
+    "id",
+    "title",
+    "department_id",
+    "assignee_agent_id",
+    "status",
+    "created_at",
+    "deliverable",
+    "acceptance_criteria"
+  ],
   "properties": {
     "id": { "type": "string", "minLength": 1 },
     "title": { "type": "string", "minLength": 3 },

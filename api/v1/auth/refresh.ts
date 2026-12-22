@@ -17,11 +17,12 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   const result = await rotateSession(refreshToken, ua);
 
   if (!result.ok) {
-    const message = result.reason === "expired"
-      ? "This session has expired. Sign in again."
-      : result.reason === "unconfigured"
-        ? "Authentication service is not configured."
-        : "This session is no longer valid. Sign in again.";
+    const message =
+      result.reason === "expired"
+        ? "This session has expired. Sign in again."
+        : result.reason === "unconfigured"
+          ? "Authentication service is not configured."
+          : "This session is no longer valid. Sign in again.";
     throw new ApiError(result.reason === "unconfigured" ? 503 : 401, result.reason, message);
   }
 

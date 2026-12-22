@@ -1,6 +1,7 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "./db.js";
 import { requestIdOf } from "./http.js";
+import { logger } from "./logger.js";
 
 /**
  * Phase 1.2: one central place that answers "may this role do this?".
@@ -17,8 +18,16 @@ import { requestIdOf } from "./http.js";
  *   /api/v1/agents       -> owner or manager
  * Everything the plan does not name keeps the access it already had.
  */
-export const ROLES = ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"] as const;
-export type Role = typeof ROLES[number];
+export const ROLES = [
+  "OWNER",
+  "COORDINATOR",
+  "AGENT",
+  "REVIEWER",
+  "AUDITOR",
+  "DEPARTMENT_MANAGER",
+  "MANAGER"
+] as const;
+export type Role = (typeof ROLES)[number];
 
 export type Permission =
   | "me.read"
@@ -43,7 +52,15 @@ export const PERMISSION_MATRIX: Readonly<Record<Permission, readonly Role[]>> = 
   "users.read": ["OWNER"],
   "users.manage": ["OWNER"],
   "audit.read": ["OWNER", "AUDITOR"],
-  "departments.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
+  "departments.read": [
+    "OWNER",
+    "COORDINATOR",
+    "AGENT",
+    "REVIEWER",
+    "AUDITOR",
+    "DEPARTMENT_MANAGER",
+    "MANAGER"
+  ],
   "departments.manage": ["OWNER", "DEPARTMENT_MANAGER"],
   "agents.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
   "agents.manage": ["OWNER", "MANAGER"],
@@ -62,8 +79,11 @@ export function isRole(value: string): value is Role {
 }
 
 export function can(role: string, permission: Permission): boolean {
-  const allowed = PERMISSION_MATRIX[permission];
-  return (allowed as readonly string[]).includes(role);
+  // Fail closed: a permission name that is not in the matrix grants nothing,
+  // even if it arrives from a caller that bypassed the type system.
+  const allowed = PERMISSION_MATRIX[permission] as readonly string[] | undefined;
+  if (!allowed) return false;
+  return allowed.includes(role);
 }
 
 async function recordDenial(
@@ -71,23 +91,27 @@ async function recordDenial(
   permission: Permission,
   req: VercelRequest
 ): Promise<void> {
+  const requestId = requestIdOf(req);
+  // The query string never reaches the audit row: it can carry tokens or search terms.
+  const safePath = (req.url ?? "").split("?")[0] ?? "";
   try {
     await prisma.auditEvent.create({
       data: {
         actorId: user.id,
         action: "authz.denied",
         entityType: "route",
-        entityId: typeof req.url === "string" ? req.url.split("?")[0]!.slice(0, 200) : "unknown",
+        entityId: safePath.slice(0, 200) || "unknown",
         details: {
           permission,
           role: user.role,
           method: req.method ?? "UNKNOWN",
-          path: typeof req.url === "string" ? req.url.slice(0, 300) : null
+          path: safePath.slice(0, 300) || null
         }
       }
     });
-  } catch {
-    // The refusal stands even when the audit write fails.
+  } catch (err) {
+    // The refusal stands even when the audit write fails, but the failure is logged.
+    logger.error({ err, requestId }, "failed to record authz.denied audit event");
   }
 }
 

@@ -2,6 +2,11 @@
 
 العربية · [English](README.md)
 
+[![Core checks](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml)
+[![Android CI](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](package.json)
+
 منجر عمليات صغير تستضيفه بنفسك لفريق فيه ناس ووكلاء ذكاء اصطناعي: أقسام، مهام لكل واحدة مسؤول واحد، موافقات، سجل تدقيق، مصفوفة صلاحيات، وتطبيق أندرويد بيشتغل من غير نت.
 
 مش إطار عمل ولا منتج جاهز. دي البنية اللي برجع لها لما فريق محتاج حاجة أوضح من شيت مشترك، منظفة كـ starter تقدر تقراها في ساعة.
@@ -142,9 +147,11 @@ npm run dev                   # http://localhost:3000
 فحوصات:
 
 ```bash
-npm test          # بناء + اختبارات وحدة وعقد
+npm test             # بناء + اختبارات وحدة وعقد
 npm run typecheck
 npm run db:validate
+npm run lint         # ESLint
+npm run format:check # Prettier
 ```
 
 اختبارات `tests/` تكاملية على نشر شغال، وبتتخطى نفسها لو `API_BASE_URL` و`API_OWNER_EMAIL` و`API_OWNER_PASSWORD` مش مضبوطين.
@@ -217,6 +224,25 @@ docs/           المعمارية، المصادقة، الصلاحيات، ق�
 - فشل الدخول متطابق دايماً (إيميل مش موجود، باسورد غلط، حساب موقوف)، والإيميل غير الموجود بيدفع نفس تكلفة التشفير.
 - دور المرآة ممنوع من كل جداول المنجر، والكونكتور بيقرا بس وبيلمس جداوله هو.
 - الطلبات المرفوضة بتتسجل حتى لو الطلب نفسه فشل.
+
+## مشاكل أول تشغيل
+
+التطبيق بيفشل بصوت عالي عن قصد: إعداد ناقص بيوقف السيرفر بدل ما يشتغل نص-نص. دي الرسائل اللي هتقابلها غالبًا.
+
+| العرض | السبب والحل |
+| --- | --- |
+| `Environment variable not found: DATABASE_URL` | Prisma بيقرا `.env` من جذر المستودع. ابدأ بـ `cp .env.example .env`. |
+| `Error: P1001: Can't reach database server` | `DATABASE_URL` مش بيوصل لحاجة. شغّل PostgreSQL وراجع الهوست والبورت والبيانات. |
+| `Error: P3005: The database schema is not empty` | شغّلت `migrate dev` على قاعدة فيها جداول. استخدم `npx prisma migrate deploy`، أو `npx prisma migrate reset` لقاعدة تجريبية. |
+| الدخول بيرجّع `503 Authentication service is not configured.` | `AUTH_JWT_SECRET` ناقص أو أقل من ٣٢ حرف. اعمل واحد بـ `openssl rand -hex 32` وأعد التشغيل. |
+| `npm run seed` بيقول `no owner credentials in env; skipped owner provisioning` | `OWNER_EMAIL` / `OWNER_PASSWORD` فاضيين. السكريبت بيقرا `.env`، فاملأهم هناك وشغّله تاني. |
+| الدخول بيرجّع `401 Invalid email or password.` للحساب اللي لسه عملته | المالك ماتعملش (السطر اللي فوق)، أو الإيميل مختلف في حالة الحروف أو فيه مسافة. |
+| `npm test` بيتخطى اختبارات التكامل | محتاجة نشر شغال: ظبط `API_BASE_URL` و `API_OWNER_EMAIL` و `API_OWNER_PASSWORD`. |
+| Vercel: `No more than 12 Serverless Functions on Hobby` | مجلد `api/` فيه ملفات مسارات أكتر من حدود الخطة. وجّه كل الطلبات لفنكشن واحد (تطبيق Express كـhandler واحد) أو استخدم استضافة تانية. |
+| أندرويد: `SDK location not found` | ظبط `ANDROID_HOME`، أو ضيف `sdk.dir=...` في `android/local.properties` (متجاهَل في git). |
+| التطبيق مش بيفتح خالص / `connection refused` | `API_BASE_URL` في `android/app/build.gradle.kts` لسه على هوست المثال. وجّهه للـAPI بتاعك. |
+| `/app-update.json` بيرجّع `503` | `UPDATE_VERSION_CODE` و `UPDATE_VERSION_NAME` و `UPDATE_APK_FILE` مش مضبوطين في البيئة دي. |
+| مسارات `/api/v1/*` بترجّع `404` ورا راوتر سيرفرليس | مسار الـcatch-all مش موصول. وجّه `/api/:path*` للفنكشن الواحد (شوف `vercel.json`). |
 
 ## الترخيص
 

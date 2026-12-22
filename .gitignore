@@ -10,5 +10,11 @@ coverage/
 .DS_Store
 .idea/
 .vscode/
-.env*
 .vercel
+
+# Android / Gradle / Signing keys
+.gradle/
+local.properties
+android/local.properties
+*.jks
+*.keystore

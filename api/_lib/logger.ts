@@ -9,7 +9,15 @@ export const logger = pino({
   level: process.env.LOG_LEVEL ?? (process.env.APP_ENV === "production" ? "info" : "debug"),
   base: { service: "team-ops-api" },
   redact: {
-    paths: ["req.headers.authorization", "authorization", "password", "newPassword", "currentPassword", "refreshToken", "token"],
+    paths: [
+      "req.headers.authorization",
+      "authorization",
+      "password",
+      "newPassword",
+      "currentPassword",
+      "refreshToken",
+      "token"
+    ],
     censor: "[redacted]"
   }
 });

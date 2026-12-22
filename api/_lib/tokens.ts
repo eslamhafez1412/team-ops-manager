@@ -17,7 +17,9 @@ export const ACCESS_TOKEN_MIN_SECONDS = 15 * 60;
 export const ACCESS_TOKEN_MAX_SECONDS = 30 * 60;
 export const ACCESS_TOKEN_DEFAULT_SECONDS = 20 * 60;
 
-export function resolveAccessTtl(raw: string | undefined = process.env.AUTH_ACCESS_TOKEN_TTL_SECONDS): number {
+export function resolveAccessTtl(
+  raw: string | undefined = process.env.AUTH_ACCESS_TOKEN_TTL_SECONDS
+): number {
   const text = (raw ?? "").trim();
   if (!text) return ACCESS_TOKEN_DEFAULT_SECONDS;
   const parsed = Number(text);
@@ -33,7 +35,12 @@ function fromBase64Url(value: string): Buffer {
   return Buffer.from(value.replace(/-/g, "+").replace(/_/g, "/"), "base64");
 }
 
-export function signToken(subject: string, secret: string, ttlSeconds: number, tokenVersion = 0): { token: string; expiresAt: string } {
+export function signToken(
+  subject: string,
+  secret: string,
+  ttlSeconds: number,
+  tokenVersion = 0
+): { token: string; expiresAt: string } {
   const now = Math.floor(Date.now() / 1000);
   const header = toBase64Url(Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" }), "utf8"));
   const payload = toBase64Url(
@@ -41,7 +48,10 @@ export function signToken(subject: string, secret: string, ttlSeconds: number, t
   );
   const signingInput = `${header}.${payload}`;
   const signature = toBase64Url(createHmac("sha256", secret).update(signingInput).digest());
-  return { token: `${signingInput}.${signature}`, expiresAt: new Date((now + ttlSeconds) * 1000).toISOString() };
+  return {
+    token: `${signingInput}.${signature}`,
+    expiresAt: new Date((now + ttlSeconds) * 1000).toISOString()
+  };
 }
 
 export function verifyToken(token: string, secret: string): TokenPayload | null {
@@ -77,5 +87,10 @@ export function verifyToken(token: string, secret: string): TokenPayload | null 
 
   if (typeof claims.tv !== "number" || !Number.isInteger(claims.tv)) return null;
 
-  return { sub: claims.sub, tv: claims.tv, iat: typeof claims.iat === "number" ? claims.iat : now, exp: claims.exp };
+  return {
+    sub: claims.sub,
+    tv: claims.tv,
+    iat: typeof claims.iat === "number" ? claims.iat : now,
+    exp: claims.exp
+  };
 }

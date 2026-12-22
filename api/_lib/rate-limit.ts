@@ -7,7 +7,10 @@ import { ApiError } from "./http.js";
  * platform allows without another paid service. The durable per-account lockout
  * after repeated bad passwords stays in the database.
  */
-interface Bucket { count: number; resetAt: number }
+interface Bucket {
+  count: number;
+  resetAt: number;
+}
 
 const buckets = new Map<string, Bucket>();
 

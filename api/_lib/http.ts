@@ -24,10 +24,8 @@ export class ApiError extends Error {
 
 export const badRequest = (message: string, details?: unknown) =>
   new ApiError(400, "BAD_REQUEST", message, details);
-export const unauthorized = (message: string, code = "UNAUTHORIZED") =>
-  new ApiError(401, code, message);
-export const forbidden = (message: string, code = "FORBIDDEN") =>
-  new ApiError(403, code, message);
+export const unauthorized = (message: string, code = "UNAUTHORIZED") => new ApiError(401, code, message);
+export const forbidden = (message: string, code = "FORBIDDEN") => new ApiError(403, code, message);
 export const notFound = (message: string) => new ApiError(404, "NOT_FOUND", message);
 export const conflict = (message: string, code = "CONFLICT", details?: unknown) =>
   new ApiError(409, code, message, details);
@@ -40,7 +38,12 @@ export function requestIdOf(req: VercelRequest): string {
 
 export function sendError(res: VercelResponse, error: unknown, requestId: string) {
   if (error instanceof ApiError) {
-    const body: Record<string, unknown> = { code: error.code, message: error.message, error: error.message, requestId };
+    const body: Record<string, unknown> = {
+      code: error.code,
+      message: error.message,
+      error: error.message,
+      requestId
+    };
     if (error.details !== undefined) {
       body.details = error.details;
       // The details are also lifted to the top level, so a client can read

@@ -2,6 +2,11 @@
 
 [العربية](README.ar.md) · **English**
 
+[![Core checks](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml)
+[![Android CI](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node](https://img.shields.io/badge/node-%3E%3D20-brightgreen.svg)](package.json)
+
 A small self-hosted operations manager for a team that mixes people and AI agents: departments, tasks with exactly one owner, approvals, an audit trail, a permission matrix, and an Android app that keeps working offline.
 
 It is not a framework and not a product. It is the architecture I keep reaching for when a team needs something more accountable than a shared spreadsheet, cleaned up as a starter you can read in an hour.
@@ -142,9 +147,11 @@ npm run dev                   # http://localhost:3000
 Checks:
 
 ```bash
-npm test          # build + unit and contract tests
-npm run typecheck # API and core types
-npm run db:validate
+npm test             # build + unit and contract tests
+npm run typecheck    # API and core types
+npm run db:validate  # Prisma schema
+npm run lint         # ESLint
+npm run format:check # Prettier
 ```
 
 The HTTP tests in `tests/` are integration tests against a running deployment. They skip themselves unless `API_BASE_URL`, `API_OWNER_EMAIL` and `API_OWNER_PASSWORD` are set.
@@ -217,6 +224,26 @@ docs/           architecture, auth, RBAC, database, screenshots
 - Login failures are indistinguishable (unknown email, wrong password, inactive account) and unknown emails pay the same hashing cost.
 - The directory mirror role is denied every manager table; the connector only reads and only touches its own mirror tables.
 - Refused requests are audited even when the request itself fails.
+
+## Troubleshooting
+
+The first run fails loudly on purpose: a missing setting stops the server instead of
+half-working. These are the messages you are most likely to meet.
+
+| Symptom | Cause and fix |
+| --- | --- |
+| `Environment variable not found: DATABASE_URL` | Prisma reads `.env` from the repository root. `cp .env.example .env` first. |
+| `Error: P1001: Can't reach database server` | `DATABASE_URL` points at nothing. Start PostgreSQL and check host, port and credentials. |
+| `Error: P3005: The database schema is not empty` | `migrate dev` on a database that already has tables. Use `npx prisma migrate deploy`, or reset a throwaway database with `npx prisma migrate reset`. |
+| Login answers `503 Authentication service is not configured.` | `AUTH_JWT_SECRET` is missing or shorter than 32 characters. Generate one with `openssl rand -hex 32` and restart. |
+| `npm run seed` prints `no owner credentials in env; skipped owner provisioning` | `OWNER_EMAIL` / `OWNER_PASSWORD` are empty. The seed reads `.env`, so fill them there and run it again. |
+| Login answers `401 Invalid email or password.` for the account you just seeded | The owner was never created (previous row), or the email differs in casing or whitespace. |
+| `npm test` skips the integration suites | They need a running deployment: set `API_BASE_URL`, `API_OWNER_EMAIL` and `API_OWNER_PASSWORD`. |
+| Vercel: `No more than 12 Serverless Functions on Hobby` | `api/` holds more route files than the plan allows. Route everything through one function (an Express app as a single handler) or use another host. |
+| Android: `SDK location not found` | Set `ANDROID_HOME`, or add `sdk.dir=...` to `android/local.properties` (git-ignored). |
+| Android app never loads / "connection refused" | `API_BASE_URL` in `android/app/build.gradle.kts` still points at the example host. Point it at your API. |
+| `/app-update.json` answers `503` | `UPDATE_VERSION_CODE`, `UPDATE_VERSION_NAME` and `UPDATE_APK_FILE` are not set for that environment. |
+| `/api/v1/*` answers `404` behind a serverless router | The catch-all route is not wired. Map `/api/:path*` to the single function (see `vercel.json`). |
 
 ## License
 

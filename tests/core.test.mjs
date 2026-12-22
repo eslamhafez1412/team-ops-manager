@@ -7,8 +7,8 @@ import { createAuditEvent } from "../dist/src/core/audit.js";
 const task = {
   id: "task-1",
   title: "Prepare launch plan",
-  departmentId: "creativity_growth",
-  assigneeAgentId: "chatgpt",
+  departmentId: "strategy",
+  assigneeAgentId: "writer",
   status: "review",
   priority: "normal",
   createdAt: "2026-12-17T10:00:00.000Z",
@@ -21,7 +21,7 @@ const task = {
 
 test("owner approval and evidence are required before protected completion", () => {
   const denied = canTransitionTask(task, "completed", {
-    actorId: "agent-chatgpt",
+    actorId: "agent-writer",
     isOwner: false,
     hasAcceptanceEvidence: true,
     ownerApprovalGranted: false
@@ -51,20 +51,28 @@ test("non-owner cannot decide an approval request", () => {
     decidedBy: null,
     decisionNote: null
   };
-  assert.throws(() => decideApproval(request, "agent", false, {
-    approved: true,
-    decidedAt: "2026-12-17T11:00:00.000Z",
-    decisionNote: "Approved"
-  }), /Only the project owner/);
+  assert.throws(
+    () =>
+      decideApproval(request, "agent", false, {
+        approved: true,
+        decidedAt: "2026-12-17T11:00:00.000Z",
+        decisionNote: "Approved"
+      }),
+    /Only the project owner/
+  );
 });
 
 test("audit event requires an identified actor", () => {
-  assert.throws(() => createAuditEvent({
-    id: "event-1",
-    actorId: "",
-    action: "task.updated",
-    entityType: "task",
-    entityId: "task-1",
-    occurredAt: "2026-12-17T10:00:00.000Z"
-  }), /require an id, actor/);
+  assert.throws(
+    () =>
+      createAuditEvent({
+        id: "event-1",
+        actorId: "",
+        action: "task.updated",
+        entityType: "task",
+        entityId: "task-1",
+        occurredAt: "2026-12-17T10:00:00.000Z"
+      }),
+    /require an id, actor/
+  );
 });

@@ -35,10 +35,20 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(200).json({ tasks, count: tasks.length, limit: pager.limit, offset: pager.offset });
   }
 
-  if (!(await requirePermission(req, res, user, "tasks.manage", "Only the owner or coordinator can manage tasks."))) return;
+  if (
+    !(await requirePermission(
+      req,
+      res,
+      user,
+      "tasks.manage",
+      "Only the owner or coordinator can manage tasks."
+    ))
+  )
+    return;
 
   if (req.method === "DELETE") {
-    if (!(await requirePermission(req, res, user, "tasks.archive", "Only the owner can archive a task."))) return;
+    if (!(await requirePermission(req, res, user, "tasks.archive", "Only the owner can archive a task.")))
+      return;
     const id = typeof req.query.id === "string" ? req.query.id.trim() : "";
     if (!id) throw badRequest("A task id query parameter is required.");
     return res.status(200).json(await taskService.archive(actor, id));

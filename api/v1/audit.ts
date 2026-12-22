@@ -16,7 +16,16 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const user = await requireUser(req, res);
     if (!user) return;
 
-    if (!(await requirePermission(req, res, user, "audit.read", "Only the owner or coordinator can read the audit log."))) return;
+    if (
+      !(await requirePermission(
+        req,
+        res,
+        user,
+        "audit.read",
+        "Only the owner or coordinator can read the audit log."
+      ))
+    )
+      return;
 
     const taskId = typeof req.query.taskId === "string" ? req.query.taskId.trim() : "";
     const entityType = typeof req.query.entityType === "string" ? req.query.entityType.trim() : "";

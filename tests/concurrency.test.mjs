@@ -6,7 +6,8 @@ import assert from "node:assert/strict";
 const BASE = process.env.API_BASE_URL;
 const EMAIL = process.env.API_OWNER_EMAIL;
 const PASSWORD = process.env.API_OWNER_PASSWORD;
-const skip = BASE && EMAIL && PASSWORD ? false : "set API_BASE_URL, API_OWNER_EMAIL and API_OWNER_PASSWORD to run";
+const skip =
+  BASE && EMAIL && PASSWORD ? false : "set API_BASE_URL, API_OWNER_EMAIL and API_OWNER_PASSWORD to run";
 
 async function call(path, { method = "GET", token, body } = {}) {
   const headers = {};
@@ -19,19 +20,26 @@ async function call(path, { method = "GET", token, body } = {}) {
   });
   const text = await response.text();
   let json = null;
-  try { json = text ? JSON.parse(text) : null; } catch { /* non-JSON body */ }
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch {
+    /* non-JSON body */
+  }
   return { status: response.status, json, text };
 }
 
 test("two parallel changes to the same task: one wins, the other gets 409", { skip }, async () => {
-  const login = await call("/api/v1/auth/login", { method: "POST", body: { email: EMAIL, password: PASSWORD } });
+  const login = await call("/api/v1/auth/login", {
+    method: "POST",
+    body: { email: EMAIL, password: PASSWORD }
+  });
   assert.equal(login.status, 200, "login must succeed");
   const token = login.json.token;
 
   const departments = await call("/api/v1/departments", { token });
   const department = departments.json.departments[0];
   const agents = await call("/api/v1/agents", { token });
-  const agent = agents.json.agents.find(a => a.department.id === department.id);
+  const agent = agents.json.agents.find((a) => a.department.id === department.id);
 
   const created = await call("/api/v1/tasks", {
     method: "POST",
@@ -57,7 +65,11 @@ test("two parallel changes to the same task: one wins, the other gets 409", { sk
   ]);
 
   const statuses = [first.status, second.status].sort();
-  assert.deepEqual(statuses, [200, 409], `expected one 200 and one 409, got ${first.status} and ${second.status}`);
+  assert.deepEqual(
+    statuses,
+    [200, 409],
+    `expected one 200 and one 409, got ${first.status} and ${second.status}`
+  );
 
   const loser = first.status === 409 ? first : second;
   assert.equal(loser.json.code, "VERSION_CONFLICT");
@@ -66,7 +78,7 @@ test("two parallel changes to the same task: one wins, the other gets 409", { sk
 
   // The winner's change is the one on the row, and the version moved by exactly one.
   const after = await call("/api/v1/tasks", { token });
-  const row = after.json.tasks.find(t => t.id === taskId);
+  const row = after.json.tasks.find((t) => t.id === taskId);
   assert.ok(row);
   assert.equal(row.version, version + 1);
 

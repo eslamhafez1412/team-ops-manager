@@ -43,11 +43,7 @@ export function canTransitionTask(
   return { allowed: true };
 }
 
-export function transitionTask(
-  task: Task,
-  nextStatus: TaskStatus,
-  context: TransitionContext
-): Task {
+export function transitionTask(task: Task, nextStatus: TaskStatus, context: TransitionContext): Task {
   const result = canTransitionTask(task, nextStatus, context);
   if (!result.allowed) throw new Error(result.reason);
   return { ...task, status: nextStatus };
