@@ -124,12 +124,14 @@ test(
     );
 
     const departmentManager = await makeMember("DEPARTMENT_MANAGER");
+    // The manager edits the department they manage (tests/departments.test.mjs); the
+    // shape of the organization stays the owner's call.
     const dept = await call("/api/v1/departments", {
       method: "POST",
       token: departmentManager,
       body: { nameAr: `قسم ${stamp}` }
     });
-    assert.equal(dept.status, 201, "department_manager creates a department");
+    assert.equal(dept.status, 403, "department_manager cannot create a department");
     assert.equal(
       (await call("/api/v1/audit", { token: departmentManager })).status,
       403,
