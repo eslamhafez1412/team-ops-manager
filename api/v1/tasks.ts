@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { requireUser } from "../_lib/auth.js";
+import { isOwner as isOwnerRole, requireUser } from "../_lib/auth.js";
 import { can, requirePermission } from "../_lib/rbac.js";
 import { badRequest, withRequest } from "../_lib/http.js";
 import { parse } from "../_lib/validate.js";
@@ -26,7 +26,9 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     id: user.id,
     role: user.role,
     departmentId: user.departmentId,
-    isOwner: can(user.role, "tasks.archive"),
+    // The owner flag drives owner-only rules; it must not follow the archive
+    // permission, which a department manager now also holds for its own department.
+    isOwner: isOwnerRole(user.role),
     canManage: can(user.role, "tasks.manage")
   };
 

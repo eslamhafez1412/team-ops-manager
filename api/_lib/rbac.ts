@@ -65,8 +65,11 @@ export const PERMISSION_MATRIX: Readonly<Record<Permission, readonly Role[]>> = 
   "agents.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
   "agents.manage": ["OWNER", "MANAGER"],
   "tasks.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
-  "tasks.manage": ["OWNER", "COORDINATOR"],
-  "tasks.archive": ["OWNER"],
+  // DEPARTMENT_MANAGER holds the permission; the task visibility guard in
+  // api/_lib/services/task-service.ts narrows it to the manager's own department
+  // (404 outside it). Without that guard this entry would open every task.
+  "tasks.manage": ["OWNER", "COORDINATOR", "DEPARTMENT_MANAGER"],
+  "tasks.archive": ["OWNER", "DEPARTMENT_MANAGER"],
   "approvals.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
   "approvals.request": ["OWNER", "COORDINATOR"],
   "approvals.decide": ["OWNER"],

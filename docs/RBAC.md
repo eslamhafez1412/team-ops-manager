@@ -20,8 +20,8 @@ audit write itself fails the refusal still stands.
 | `GET /api/v1/agents` | `agents.read` | every role |
 | `POST/PATCH/DELETE /api/v1/agents` | `agents.manage` | OWNER, MANAGER |
 | `GET /api/v1/tasks` | `tasks.read` | every role (a non-manager only sees their own tasks) |
-| `POST/PATCH /api/v1/tasks` | `tasks.manage` | OWNER, COORDINATOR |
-| `DELETE /api/v1/tasks` (archive) | `tasks.archive` | OWNER |
+| `POST/PATCH /api/v1/tasks` | `tasks.manage` | OWNER, COORDINATOR, DEPARTMENT_MANAGER (own department only) |
+| `DELETE /api/v1/tasks` (archive) | `tasks.archive` | OWNER, DEPARTMENT_MANAGER (own department only) |
 | `GET /api/v1/approvals` | `approvals.read` | every role (scoped to the caller) |
 | `POST /api/v1/approvals` | `approvals.request` | OWNER, COORDINATOR |
 | `PATCH /api/v1/approvals` (decide) | `approvals.decide` | OWNER |
@@ -80,10 +80,17 @@ Rules that follow from the table:
   is not stored per agent.
 - **`MANAGER`** (agent management) has no implicit task visibility: it sees what is
   assigned to it.
-- **Reading and writing share one scope.** `PATCH /api/v1/tasks?id=…` and
-  `DELETE /api/v1/tasks?id=…` load the task, apply the same visibility rule, and answer
-  `404 Task not found.` for a task outside the caller's scope — `404` rather than `403` so
-  the answer does not confirm that the task exists. The attempt is written to the audit log
-  as `authz.denied` with `operation` (`task.update` or `task.archive`). This is defence in
-  depth today (only OWNER and COORDINATOR hold `tasks.manage`, and both see everything), and
-  it keeps the invariant true if the matrix ever changes.
+- **A department manager manages tasks inside their department.** `DEPARTMENT_MANAGER`
+  holds `tasks.manage` and `tasks.archive`, and the visibility rule is what narrows it:
+  `PATCH /api/v1/tasks?id=…` and `DELETE /api/v1/tasks?id=…` load the task, apply the same
+  rule the list applies, and answer `404 Task not found.` for a task outside the manager's
+  department — `404` rather than `403` so the answer does not confirm that the task exists.
+  The attempt is written to the audit log as `authz.denied` with `operation`
+  (`task.update` or `task.archive`). Reading and writing therefore share one scope.
+- **`isOwner` means the OWNER role**, not "may archive". Once a department manager holds
+  `tasks.archive`, deriving the owner flag from that permission would have handed them the
+  owner-only rules (acceptance criteria, evidence, approval transitions). `api/v1/tasks.ts`
+  now asks `isOwner(user.role)`.
+- **The manager's department is set on the account**: `POST /api/v1/users` and
+  `PATCH /api/v1/users?id=…` accept `departmentId` (it must be an active department, and
+  `null` clears it). An account with no department manages nothing.

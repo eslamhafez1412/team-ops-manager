@@ -36,6 +36,20 @@ function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) && value.length <= 254;
 }
 
+/**
+ * Model C: the department a manager is scoped to. It must exist and be active, and
+ * clearing it is allowed (the account then sees only what is assigned to it).
+ */
+async function departmentFrom(body: Body): Promise<string | null> {
+  if (!Object.hasOwn(body, "departmentId")) return null;
+  if (body.departmentId === null) return null;
+  const id = text(body.departmentId, 128);
+  if (!id) throw badRequest("departmentId must be a department id or null.");
+  const department = await userRepository.activeDepartment(id);
+  if (!department) throw badRequest("The selected department must exist and be active.");
+  return department.id;
+}
+
 async function handler(req: VercelRequest, res: VercelResponse) {
   if (!methods.includes(req.method ?? "")) {
     res.setHeader("Allow", methods.join(", "));
@@ -120,8 +134,16 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     const existing = await userRepository.findByEmail(email);
     if (existing) throw conflict("An account with this email already exists.");
 
+    const departmentId = await departmentFrom(body);
+
     const passwordHash = await hashPassword(password);
-    const created = await userRepository.create(user.id, { displayName, email, role, passwordHash });
+    const created = await userRepository.create(user.id, {
+      displayName,
+      email,
+      role,
+      passwordHash,
+      departmentId
+    });
     return res.status(201).json({ user: created });
   }
 
@@ -132,7 +154,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   if (!before) throw notFound("User not found.");
 
   parse(updateUserSchema, body);
-  const data: { role?: AssignableRole; active?: boolean } = {};
+  const data: { role?: AssignableRole; active?: boolean; departmentId?: string | null } = {};
   if (Object.hasOwn(body, "role")) {
     const role = typeof body.role === "string" ? body.role.trim().toUpperCase() : "";
     if (role === "OWNER") throw badRequest("The OWNER role cannot be assigned. There is exactly one owner.");
@@ -144,7 +166,10 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     if (typeof body.active !== "boolean") throw badRequest("active must be true or false.");
     data.active = body.active;
   }
-  if (Object.keys(data).length === 0) throw badRequest("Provide role or active to update.");
+  if (Object.hasOwn(body, "departmentId")) {
+    data.departmentId = await departmentFrom(body);
+  }
+  if (Object.keys(data).length === 0) throw badRequest("Provide role, active or departmentId to update.");
   if (before.role === "OWNER") {
     throw conflict("The owner cannot change their own role or deactivate their own account.", "FORBIDDEN");
   }

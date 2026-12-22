@@ -196,3 +196,111 @@ test("a task with neither an agent nor a person is refused", { skip }, async () 
   });
   assert.equal(refused.status, 400, "an unassigned task is a bad request, not a silent orphan");
 });
+
+test(
+  "a department manager is scoped to their own department, and the attempt is audited",
+  { skip },
+  async () => {
+    const stamp = Date.now();
+    const password = "Member-Password-2026";
+    const owner = (await login(EMAIL, PASSWORD)).json.token;
+
+    async function department(label) {
+      const created = await call("/api/v1/departments", {
+        method: "POST",
+        token: owner,
+        body: { nameAr: `${label} ${stamp}` }
+      });
+      assert.equal(created.status, 201, `creating department ${label}: ${JSON.stringify(created.json)}`);
+      return created.json.department.id;
+    }
+
+    const deptA = await department("قسم أ");
+    const deptB = await department("قسم ب");
+
+    const managerEmail = `dept-manager-${stamp}@example.test`;
+    const managerAccount = await call("/api/v1/users", {
+      method: "POST",
+      token: owner,
+      body: {
+        displayName: "Dept manager",
+        email: managerEmail,
+        role: "DEPARTMENT_MANAGER",
+        password,
+        departmentId: deptA
+      }
+    });
+    assert.equal(managerAccount.status, 201, `creating the manager: ${JSON.stringify(managerAccount.json)}`);
+    assert.equal(managerAccount.json.user.departmentId, deptA, "the manager is linked to their department");
+    const manager = (await login(managerEmail, password)).json.token;
+
+    const memberEmail = `dept-member-${stamp}@example.test`;
+    const member = await call("/api/v1/users", {
+      method: "POST",
+      token: owner,
+      body: { displayName: "Member", email: memberEmail, role: "AGENT", password }
+    });
+
+    async function taskIn(departmentId, title) {
+      const created = await call("/api/v1/tasks", {
+        method: "POST",
+        token: owner,
+        body: {
+          title,
+          departmentId,
+          deliverable: "Something",
+          acceptanceCriteria: ["It is done"],
+          assignedUserId: member.json.user.id
+        }
+      });
+      assert.equal(created.status, 201, `creating "${title}": ${JSON.stringify(created.json)}`);
+      return created.json.task.id;
+    }
+
+    const foreignTask = await taskIn(deptB, `Foreign ${stamp}`);
+    const ownTask = await taskIn(deptA, `Own ${stamp}`);
+
+    // Outside their department: refused, and refused in a way that does not confirm it exists.
+    const editForeign = await call(`/api/v1/tasks?id=${foreignTask}`, {
+      method: "PATCH",
+      token: manager,
+      body: { title: "hijacked" }
+    });
+    assert.equal(editForeign.status, 404, `editing outside the department must be a 404`);
+
+    const archiveForeign = await call(`/api/v1/tasks?id=${foreignTask}`, {
+      method: "DELETE",
+      token: manager
+    });
+    assert.equal(archiveForeign.status, 404, "archiving outside the department must be a 404");
+
+    // The task is untouched.
+    const after = await call("/api/v1/tasks", { token: owner });
+    const foreign = (after.json.tasks ?? []).find((task) => task.id === foreignTask);
+    assert.ok(foreign, "the foreign task still exists");
+    assert.notEqual(foreign.title, "hijacked", "the refused edit changed nothing");
+    assert.equal(foreign.archivedAt, null, "the refused archive changed nothing");
+
+    // Inside their department the same manager may edit.
+    const editOwn = await call(`/api/v1/tasks?id=${ownTask}`, {
+      method: "PATCH",
+      token: manager,
+      body: { title: `Own ${stamp} (edited)` }
+    });
+    assert.equal(
+      editOwn.status,
+      200,
+      `a manager edits inside their department: ${JSON.stringify(editOwn.json)}`
+    );
+
+    // Both refusals are in the audit log.
+    const audit = await call("/api/v1/audit", { token: owner });
+    assert.equal(audit.status, 200);
+    const denials = (audit.json.events ?? []).filter(
+      (event) => event.action === "authz.denied" && event.entityId === foreignTask
+    );
+    const operations = denials.map((event) => event.details?.operation).filter(Boolean);
+    assert.ok(operations.includes("task.update"), "the refused edit is audited");
+    assert.ok(operations.includes("task.archive"), "the refused archive is audited");
+  }
+);

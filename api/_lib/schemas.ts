@@ -69,12 +69,15 @@ export const createUserSchema = z.object({
   displayName: z.string().trim().min(1).max(120),
   email: z.string().trim().max(254).email(),
   role: z.string().trim().min(1).max(40),
-  password: z.string().min(8).max(200)
+  password: z.string().min(8).max(200),
+  // Model C: the department a manager manages. Only DEPARTMENT_MANAGER uses it for scoping.
+  departmentId: z.string().trim().min(1).max(128).nullable().optional()
 });
 
 export const updateUserSchema = z.object({
   role: z.string().trim().min(1).max(40).optional(),
-  active: z.boolean().optional()
+  active: z.boolean().optional(),
+  departmentId: z.string().trim().min(1).max(128).nullable().optional()
 });
 
 export const createDepartmentSchema = z.object({

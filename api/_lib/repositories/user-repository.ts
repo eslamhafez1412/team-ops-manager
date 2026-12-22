@@ -17,6 +17,7 @@ export const publicUser = {
   email: true,
   role: true,
   active: true,
+  departmentId: true,
   createdAt: true
 } as const;
 
@@ -172,7 +173,20 @@ export const userRepository = {
     return prisma.$transaction((tx) => redactHistoricalIdentity(tx, actorId, userId));
   },
 
-  create(actorId: string, data: { displayName: string; email: string; role: string; passwordHash: string }) {
+  activeDepartment(id: string) {
+    return prisma.department.findFirst({ where: { id, active: true }, select: { id: true } });
+  },
+
+  create(
+    actorId: string,
+    data: {
+      displayName: string;
+      email: string;
+      role: string;
+      passwordHash: string;
+      departmentId?: string | null;
+    }
+  ) {
     return prisma.$transaction(async (tx) => {
       const row = await tx.user.create({
         data: {
@@ -181,7 +195,8 @@ export const userRepository = {
           authSubject: `local:${randomUUID()}`,
           role: data.role as never,
           active: true,
-          passwordHash: data.passwordHash
+          passwordHash: data.passwordHash,
+          departmentId: data.departmentId ?? null
         },
         select: publicUser
       });
@@ -193,7 +208,13 @@ export const userRepository = {
           entityId: row.id,
           details: {
             before: null,
-            after: { displayName: row.displayName, email: row.email, role: row.role, active: row.active }
+            after: {
+              displayName: row.displayName,
+              email: row.email,
+              role: row.role,
+              active: row.active,
+              departmentId: row.departmentId
+            }
           }
         }
       });
@@ -204,8 +225,14 @@ export const userRepository = {
   update(
     actorId: string,
     id: string,
-    before: { displayName: string; email: string; role: string; active: boolean },
-    data: { role?: string; active?: boolean }
+    before: {
+      displayName: string;
+      email: string;
+      role: string;
+      active: boolean;
+      departmentId?: string | null;
+    },
+    data: { role?: string; active?: boolean; departmentId?: string | null }
   ) {
     return prisma.$transaction(async (tx) => {
       const row = await tx.user.update({ where: { id }, data: data as never, select: publicUser });
@@ -220,9 +247,16 @@ export const userRepository = {
               displayName: before.displayName,
               email: before.email,
               role: before.role,
-              active: before.active
+              active: before.active,
+              departmentId: before.departmentId ?? null
             },
-            after: { displayName: row.displayName, email: row.email, role: row.role, active: row.active }
+            after: {
+              displayName: row.displayName,
+              email: row.email,
+              role: row.role,
+              active: row.active,
+              departmentId: row.departmentId
+            }
           }
         }
       });
