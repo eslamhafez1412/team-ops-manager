@@ -38,7 +38,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         res,
         user,
         "departments.manage",
-        "Only the owner can change the organization structure."
+        "Only the owner or a department manager can change the organization structure."
       ))
     )
       return;

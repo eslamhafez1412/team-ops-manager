@@ -22,7 +22,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         res,
         user,
         "audit.read",
-        "Only the owner or coordinator can read the audit log."
+        "Only the owner or an auditor can read the audit log."
       ))
     )
       return;

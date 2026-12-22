@@ -47,7 +47,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
         res,
         user,
         "agents.manage",
-        "Only the owner can change agent assignments."
+        "Only the owner or a manager can change agent assignments."
       ))
     )
       return;

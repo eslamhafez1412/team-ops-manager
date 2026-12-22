@@ -60,16 +60,7 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   if (!user) return;
 
   if (req.method === "GET") {
-    if (
-      !(await requirePermission(
-        req,
-        res,
-        user,
-        "users.read",
-        "Only the owner or coordinator can list accounts."
-      ))
-    )
-      return;
+    if (!(await requirePermission(req, res, user, "users.read", "Only the owner can list accounts."))) return;
     const includeDeleted = isOwner(user.role) && req.query.includeDeleted === "true";
     const pager = page(req, { defaultSize: 100 });
     const users = await userRepository.list(includeDeleted, pager.take, pager.skip);
