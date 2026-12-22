@@ -34,6 +34,19 @@ function path(summary: string, permission: string, methods: Record<string, unkno
   };
 }
 
+/**
+ * One gate for one operation. A path whose methods are guarded by different permissions
+ * (departments: read for every role, create and delete for the owner, update for the
+ * manager of that department) records each gate where it belongs.
+ */
+function gate(permission: keyof typeof PERMISSION_MATRIX, operation: Record<string, unknown>) {
+  return {
+    ...operation,
+    "x-permission": permission,
+    "x-roles": PERMISSION_MATRIX[permission] ?? []
+  };
+}
+
 export const spec = {
   openapi: "3.0.3",
   info: {
@@ -201,27 +214,23 @@ export const spec = {
         responses: { "200": { description: "events" }, "403": { description: "not allowed" } }
       }
     }),
-    "/api/v1/departments": path(
-      "Departments",
-      "departments.read for GET, departments.create/update/delete for writes",
-      {
-        get: { summary: "List departments", responses: { "200": { description: "departments" } } },
-        post: {
-          summary: "Create a department",
-          responses: { "201": { description: "created" }, "400": { description: "invalid body" } }
-        },
-        patch: {
-          summary: "Update a department",
-          parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
-          responses: { "200": { description: "updated" } }
-        },
-        delete: {
-          summary: "Archive a department",
-          parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
-          responses: { "200": { description: "archived" } }
-        }
-      }
-    ),
+    "/api/v1/departments": path("Departments", "departments.read", {
+      get: { summary: "List departments", responses: { "200": { description: "departments" } } },
+      post: gate("departments.create", {
+        summary: "Create a department",
+        responses: { "201": { description: "created" }, "400": { description: "invalid body" } }
+      }),
+      patch: gate("departments.update", {
+        summary: "Update a department",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "updated" } }
+      }),
+      delete: gate("departments.delete", {
+        summary: "Archive a department",
+        parameters: [{ name: "id", in: "query", required: true, schema: { type: "string" } }],
+        responses: { "200": { description: "archived" } }
+      })
+    }),
     "/api/v1/agents": path("Agents", "agents.manage", {
       get: {
         summary: "List agents",

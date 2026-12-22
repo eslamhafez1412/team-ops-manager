@@ -80,7 +80,9 @@ test("the contract records the permission and the roles behind each gate", { ski
   assert.equal(audit["x-permission"], "audit.read");
   assert.deepEqual(audit["x-roles"], ["OWNER", "AUDITOR"]);
   const departments = json.paths["/api/v1/departments"];
-  assert.deepEqual(departments["x-roles"], ["OWNER", "DEPARTMENT_MANAGER"]);
+  assert.deepEqual(departments.patch["x-roles"], ["OWNER", "DEPARTMENT_MANAGER"]);
+  assert.deepEqual(departments.post["x-roles"], ["OWNER"], "creating a department is the owner's");
+  assert.deepEqual(departments.delete["x-roles"], ["OWNER"], "deleting a department is the owner's");
   const agents = json.paths["/api/v1/agents"];
   assert.deepEqual(agents["x-roles"], ["OWNER", "MANAGER"]);
 });
