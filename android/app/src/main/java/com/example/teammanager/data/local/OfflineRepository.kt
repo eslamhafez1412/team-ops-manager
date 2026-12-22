@@ -82,6 +82,18 @@ class OfflineRepository(context: Context) {
         )
     )
 
+    /**
+     * Signing out drops the cached copy and the queue with it. Another account can sign
+     * in on the same phone, and it must not read the previous account's tasks, nor have
+     * the previous account's queued changes replayed as its own.
+     */
+    suspend fun clearLocalCopy() {
+        dao.clearTasks()
+        dao.clearAgents()
+        dao.clearOffice()
+        dao.clearMutations()
+    }
+
     suspend fun pendingMutations(): List<PendingMutationEntity> = dao.pending()
     suspend fun deleteMutation(id: Long) = dao.deleteMutation(id)
     suspend fun markFailed(id: Long, error: String) = dao.markFailed(id, error)

@@ -7,10 +7,9 @@ import { ApiError, withRequest } from "../../_lib/http.js";
 import { parse } from "../../_lib/validate.js";
 import { loginSchema } from "../../_lib/schemas.js";
 import { limit } from "../../_lib/rate-limit.js";
+import { isLocked, lockRefusal, lockUntilFor, nextFailedLoginCount } from "../../_lib/lockout.js";
 import { logger } from "../../_lib/logger.js";
 
-const MAX_FAILED_ATTEMPTS = 5;
-const LOCK_MINUTES = 15;
 const GENERIC_ERROR = "Invalid email or password.";
 
 async function handler(req: VercelRequest, res: VercelResponse) {
@@ -26,20 +25,18 @@ async function handler(req: VercelRequest, res: VercelResponse) {
 
   const user = await userRepository.findForLogin(email);
 
-  if (user?.lockedUntil && user.lockedUntil.getTime() > Date.now()) {
+  // The password is checked even while an account is locked, so the answer to a caller
+  // who does not know the password stays the same whether or not the account exists.
+  const passwordOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
+
+  if (lockRefusal({ known: Boolean(user), passwordOk, locked: isLocked(user) }) === "LOCKED") {
     throw new ApiError(429, "LOCKED", "Too many attempts. Try again later.");
   }
 
-  const passwordOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
-
   if (!user || !passwordOk || !user.active) {
     if (user) {
-      const failedLoginCount = user.failedLoginCount + 1;
-      await userRepository.recordFailedLogin(
-        user.id,
-        failedLoginCount,
-        failedLoginCount >= MAX_FAILED_ATTEMPTS ? new Date(Date.now() + LOCK_MINUTES * 60 * 1000) : null
-      );
+      const failedLoginCount = nextFailedLoginCount(user);
+      await userRepository.recordFailedLogin(user.id, failedLoginCount, lockUntilFor(failedLoginCount));
     }
     logger.warn({ email, knownAccount: Boolean(user) }, "login refused");
     throw new ApiError(401, "INVALID_CREDENTIALS", GENERIC_ERROR);

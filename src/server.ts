@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { resolve } from "node:path";
 import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { logger } from "../api/_lib/logger.js";
@@ -46,7 +47,13 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.get("/", (_req, res) => {
+// The web UI is a static page in public/. Serving it here is what makes `npm run dev`
+// open the app at http://localhost:3000, which is what the README promises.
+const publicDir = resolve(process.cwd(), "public");
+app.use(express.static(publicDir, { extensions: ["html"] }));
+app.get("/login", (_req, res) => res.sendFile(resolve(publicDir, "index.html")));
+
+app.get("/api", (_req, res) => {
   res.status(200).json({
     service: "Team Ops Manager API",
     status: "available",

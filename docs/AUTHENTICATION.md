@@ -20,7 +20,12 @@ There is no third-party identity provider.
   emails, wrong passwords, and inactive accounts. Unknown emails still pay the same
   scrypt cost so timing does not reveal whether an account exists.
 - Five failed attempts lock the account for 15 minutes (`failedLoginCount`,
-  `lockedUntil`); a per-instance limiter also caps bursts from one address.
+  `lockedUntil`); a per-instance limiter also caps bursts from one address. The limiter
+  keys on the connection's own address; `X-Forwarded-For` is only read when `TRUST_PROXY`
+  is set, because otherwise the caller chooses it and could change it on every attempt.
+- The lock answers `429 LOCKED` only to a caller whose password already matched, so it
+  does not tell anyone else that the account exists. When a lock expires the counter
+  starts over, so one more bad password does not lock the account again immediately.
 - A successful login resets the counters and writes an `auth.login` audit event.
 - Roles are read from the database on every request; client-supplied roles are ignored.
 

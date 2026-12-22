@@ -5,6 +5,10 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+// Both URLs are overridable from the command line, so a local run needs no edit:
+//   gradle :app:assembleDebug -Papp.apiBaseUrl=http://192.168.1.10:3000
+val apiBaseUrl = (project.findProperty("app.apiBaseUrl") as String?)
+    ?: "https://api.example.com"
 val updateManifestUrl = (project.findProperty("app.updateManifestUrl") as String?)
     ?: "https://example.com/app-update.json"
 val sentryDsn = (project.findProperty("app.sentryDsn") as String?) ?: ""
@@ -19,7 +23,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "API_BASE_URL", "\"https://api.example.com\"")
+        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "UPDATE_MANIFEST_URL", "\"$updateManifestUrl\"")
         buildConfigField("String", "SENTRY_DSN", "\"$sentryDsn\"")
     }

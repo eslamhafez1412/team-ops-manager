@@ -22,6 +22,12 @@ interface ManagerDao {
     @Query("DELETE FROM tasks")
     suspend fun clearTasks()
 
+    @Query("DELETE FROM office_snapshot")
+    suspend fun clearOffice()
+
+    @Query("DELETE FROM pending_mutations")
+    suspend fun clearMutations()
+
     @Query("SELECT * FROM agents ORDER BY name")
     fun observeAgents(): Flow<List<AgentEntity>>
 

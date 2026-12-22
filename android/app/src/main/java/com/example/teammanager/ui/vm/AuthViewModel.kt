@@ -5,6 +5,8 @@ import com.example.teammanager.data.Api
 import com.example.teammanager.data.ApiException
 import com.example.teammanager.data.Session
 import com.example.teammanager.data.TokenStore
+import com.example.teammanager.data.local.OfflineRepository
+import com.example.teammanager.sync.SyncWorker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -101,6 +103,20 @@ class AuthViewModel(context: Context) {
             store.clearSession()
         } catch (error: Throwable) {
             // ignore
+        }
+        // Signing out also drops the cached copy and the pending queue: another account
+        // may sign in on this phone, and a queued change must not be replayed as theirs.
+        try {
+            SyncWorker.cancel(appContext)
+        } catch (error: Throwable) {
+            // the queue is cleared below regardless
+        }
+        scope.launch(Dispatchers.IO) {
+            try {
+                OfflineRepository(appContext).clearLocalCopy()
+            } catch (error: Throwable) {
+                // the session is already gone; a cache that survives is still not a session
+            }
         }
         _state.value = AuthUiState()
     }

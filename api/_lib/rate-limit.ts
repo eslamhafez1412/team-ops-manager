@@ -6,6 +6,11 @@ import { ApiError } from "./http.js";
  * password change). Per instance and per address, which is what the serverless
  * platform allows without another paid service. The durable per-account lockout
  * after repeated bad passwords stays in the database.
+ *
+ * The address is the connection's own address. `X-Forwarded-For` is a header the
+ * client can write, so trusting it by default let one client mint a new identity per
+ * request and walk straight past the limit. Behind a proxy that does set the header,
+ * TRUST_PROXY=true switches the key to the first hop.
  */
 interface Bucket {
   count: number;
@@ -14,10 +19,34 @@ interface Bucket {
 
 const buckets = new Map<string, Bucket>();
 
+function trustProxyHeaders(): boolean {
+  const value = (process.env.TRUST_PROXY ?? "").trim().toLowerCase();
+  return value === "1" || value === "true" || value === "yes";
+}
+
+/** The address of the connection itself: a client cannot set this one. */
+export function directAddress(req: VercelRequest): string {
+  const socket = (req as unknown as { socket?: { remoteAddress?: string } }).socket;
+  const address = socket?.remoteAddress;
+  return typeof address === "string" && address.trim() ? address.trim() : "unknown";
+}
+
 export function clientKey(req: VercelRequest): string {
+  const direct = directAddress(req);
+  if (!trustProxyHeaders()) return direct;
+
   const forwarded = req.headers["x-forwarded-for"];
   const raw = Array.isArray(forwarded) ? forwarded[0] : forwarded;
-  return (typeof raw === "string" ? raw.split(",")[0]?.trim() : "") || "unknown";
+  const hops =
+    typeof raw === "string"
+      ? raw
+          .split(",")
+          .map((hop) => hop.trim())
+          .filter(Boolean)
+      : [];
+  // The first hop is the client the proxy saw. With TRUST_PROXY set, the proxy is
+  // expected to have replaced the header rather than appended to a client's value.
+  return hops[0] ?? direct;
 }
 
 export function limit(

@@ -170,6 +170,7 @@ No secret belongs in the repository. Names only, see `.env.example`:
 | `OWNER_EMAIL`, `OWNER_DISPLAY_NAME`, `OWNER_PASSWORD` | One-time bootstrap of the first owner account |
 | `APP_BASE_URL` | Public base URL used by the update manifest |
 | `PORT`, `APP_ENV`, `LOG_LEVEL` | Runtime knobs |
+| `TRUST_PROXY` | `true` behind a proxy that sets `X-Forwarded-For`, so the rate limiter keys on the client address instead of the connection's. Off by default: the header is otherwise a value the caller writes. |
 | `DIRECTORY_BASE_URL`, `DIRECTORY_INTEGRATION_KEY` | Optional directory connector: where the snapshot comes from |
 | `DIRECTORY_SYNC_PASSWORD`, `DIRECTORY_SYNC_DATABASE_URL` | Credentials of the restricted role that owns the mirror tables |
 | `DIRECTORY_PRIVATE_AGENTS`, `AVATAR_TOKEN_SECRET`, `INIT_TOKEN` | Private members, signed avatar links, one-time migration guard |
@@ -202,7 +203,7 @@ gradle :app:assembleDebug        # debug APK
 gradle :app:testDebugUnitTest    # Robolectric: startup + rendered screens
 ```
 
-The build reads `API_BASE_URL` and the update manifest URL from `android/app/build.gradle.kts`; change the defaults there or override with `-Papp.updateManifestUrl=…`. Release signing reads a keystore path from the environment, so nothing is signed by accident in CI.
+Both URLs have a default in `android/app/build.gradle.kts` and can be overridden from the command line without editing it: `-Papp.apiBaseUrl=http://192.168.1.10:3000` and `-Papp.updateManifestUrl=https://…/app-update.json`. Release signing reads a keystore path from the environment, so nothing is signed by accident in CI.
 
 ## Repository layout
 

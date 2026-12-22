@@ -202,7 +202,7 @@ gradle :app:assembleDebug
 gradle :app:testDebugUnitTest
 ```
 
-`API_BASE_URL` وعنوان manifest التحديث في `android/app/build.gradle.kts`، وتوقيع الإصدار بيقرا مسار keystore من البيئة، فمفيش توقيع بيحصل بالغلط في CI.
+`API_BASE_URL` وعنوان manifest التحديث ليهم قيمة افتراضية في `android/app/build.gradle.kts`، وتقدر تغيّرها من سطر الأوامر من غير ما تلمس الملف: `-Papp.apiBaseUrl=http://192.168.1.10:3000` و`-Papp.updateManifestUrl=https://…/app-update.json`. وتوقيع الإصدار بيقرا مسار keystore من البيئة، فمفيش توقيع بيحصل بالغلط في CI.
 
 ## شكل المستودع
 
