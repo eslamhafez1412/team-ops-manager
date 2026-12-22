@@ -12,16 +12,32 @@ import {
   hasAssignee
 } from "../dist/src/core/task-visibility.js";
 
-const human = { departmentId: "ops", assigneeAgentId: null, assignedUserId: "person-a" };
-const agentOnly = { departmentId: "ops", assigneeAgentId: "writer", assignedUserId: null };
-const hybrid = { departmentId: "ops", assigneeAgentId: "writer", assignedUserId: "person-a" };
-const unassigned = { departmentId: "ops", assigneeAgentId: null, assignedUserId: null };
+const human = {
+  departmentId: "ops",
+  assigneeAgentId: null,
+  assignedUserId: "person-a",
+  status: "IN_PROGRESS"
+};
+const agentOnly = {
+  departmentId: "ops",
+  assigneeAgentId: "writer",
+  assignedUserId: null,
+  status: "IN_PROGRESS"
+};
+const hybrid = {
+  departmentId: "ops",
+  assigneeAgentId: "writer",
+  assignedUserId: "person-a",
+  status: "IN_PROGRESS"
+};
+const unassigned = { departmentId: "ops", assigneeAgentId: null, assignedUserId: null, status: "NEW" };
 
 const owner = { id: "owner", role: "OWNER", departmentId: null };
 const coordinator = { id: "coord", role: "COORDINATOR", departmentId: null };
 const opsManager = { id: "mgr-ops", role: "DEPARTMENT_MANAGER", departmentId: "ops" };
 const contentManager = { id: "mgr-content", role: "DEPARTMENT_MANAGER", departmentId: "content" };
-const reviewer = { id: "rev", role: "REVIEWER", departmentId: null };
+const reviewer = { id: "rev", role: "REVIEWER", departmentId: "ops" };
+const detachedReviewer = { id: "rev-2", role: "REVIEWER", departmentId: null };
 const auditor = { id: "aud", role: "AUDITOR", departmentId: null };
 const personA = { id: "person-a", role: "AGENT", departmentId: null };
 const personB = { id: "person-b", role: "AGENT", departmentId: null };
@@ -48,16 +64,28 @@ test("an agent-only task is visible to the owner, the coordinator, its departmen
   assert.equal(canViewTask(personB, agentOnly), false);
 });
 
-test("a human-only task belongs to the person and their department, not the coordination queue", () => {
+test("the coordinator sees human tasks too: coordination needs them", () => {
   assert.equal(canViewTask(owner, human), true);
   assert.equal(canViewTask(opsManager, human), true);
-  assert.equal(canViewTask(reviewer, human), true);
   assert.equal(canViewTask(auditor, human), true);
-  assert.equal(canViewTask(coordinator, human), false);
-  assert.equal(canViewTask(contentManager, human), false);
+  assert.equal(canViewTask(coordinator, human), true);
+  assert.equal(canViewTask(contentManager, human), false, "another department still does not");
+  assert.equal(canViewTask(personB, human), false);
 });
 
-test("a hybrid task adds the coordinator and keeps the assigned person", () => {
+test("a reviewer sees their own department, and the review queue from anywhere", () => {
+  assert.equal(canViewTask(reviewer, human), true, "same department");
+  assert.equal(canViewTask(reviewer, { ...human, departmentId: "content" }), false, "another department");
+  assert.equal(
+    canViewTask(reviewer, { ...human, departmentId: "content", status: "REVIEW" }),
+    true,
+    "anything waiting for review"
+  );
+  assert.equal(canViewTask(detachedReviewer, human), false, "no department, nothing to scope to");
+  assert.equal(canViewTask(detachedReviewer, { ...human, status: "REVIEW" }), true);
+});
+
+test("a hybrid task keeps the coordinator and the assigned person", () => {
   assert.equal(canViewTask(coordinator, hybrid), true);
   assert.equal(canViewTask(personA, hybrid), true);
   assert.equal(canViewTask(opsManager, hybrid), true);
@@ -84,8 +112,10 @@ test("the query filter matches the per-task rule for every role and shape", () =
     switch (filter.kind) {
       case "all":
         return true;
-      case "agentOrHybrid":
-        return kind !== "human";
+      case "departmentOrReview":
+        return filter.departmentId
+          ? task.departmentId === filter.departmentId || task.status === "REVIEW"
+          : task.status === "REVIEW";
       case "department":
         return filter.departmentId
           ? task.departmentId === filter.departmentId || task.assignedUserId === filter.viewerId
@@ -97,8 +127,24 @@ test("the query filter matches the per-task rule for every role and shape", () =
     }
   }
 
-  const viewers = [owner, coordinator, opsManager, contentManager, reviewer, auditor, personA, personB];
-  const tasks = [human, agentOnly, hybrid, unassigned];
+  const viewers = [
+    owner,
+    coordinator,
+    opsManager,
+    contentManager,
+    reviewer,
+    detachedReviewer,
+    auditor,
+    personA,
+    personB
+  ];
+  const tasks = [
+    human,
+    agentOnly,
+    hybrid,
+    unassigned,
+    { ...human, departmentId: "content", status: "REVIEW" }
+  ];
   for (const viewer of viewers) {
     const filter = visibilityFilter(viewer);
     for (const task of tasks) {

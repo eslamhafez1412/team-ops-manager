@@ -17,6 +17,8 @@ export interface Assignment {
   departmentId: string;
   assigneeAgentId: string | null;
   assignedUserId: string | null;
+  /** A reviewer sees tasks that are waiting for review even outside their department. */
+  status?: string | null;
 }
 
 export interface TaskViewer {
@@ -46,10 +48,11 @@ export function accountableFor(kind: AssignmentKind): "assignee" | "department" 
  * May this viewer see this task?
  *
  * OWNER        everything.
- * AUDITOR      everything, read-only: the audit trail is worthless if the reader
- * REVIEWER     cannot see what was decided.
- * COORDINATOR  agent and hybrid tasks. A task assigned to a person only belongs to
- *              that person and their department, not to the coordination queue.
+ * COORDINATOR  everything: coordination needs the human tasks as much as the agent ones.
+ * AUDITOR      everything, read-only — an audit trail is worthless if the reader
+ *              cannot see what was decided.
+ * REVIEWER     the tasks of the department they belong to, plus anything waiting in
+ *              REVIEW. A reviewer with no department sees only the review queue.
  * DEPARTMENT_MANAGER  tasks of the department they manage, plus anything assigned to them.
  * everyone else       only what is assigned to them.
  */
@@ -59,11 +62,12 @@ export function canViewTask(viewer: TaskViewer, task: Assignment): boolean {
 
   switch (viewer.role) {
     case "OWNER":
-    case "AUDITOR":
-    case "REVIEWER":
-      return true;
     case "COORDINATOR":
-      return kind !== "human";
+    case "AUDITOR":
+      return true;
+    case "REVIEWER":
+      if (task.status === "REVIEW") return true;
+      return Boolean(viewer.departmentId) && viewer.departmentId === task.departmentId;
     case "DEPARTMENT_MANAGER":
       if (task.assignedUserId === viewer.id) return true;
       return Boolean(viewer.departmentId) && viewer.departmentId === task.departmentId;
@@ -75,18 +79,18 @@ export function canViewTask(viewer: TaskViewer, task: Assignment): boolean {
 /** The query shape the API translates into a Prisma filter. */
 export type VisibilityFilter =
   | { kind: "all" }
-  | { kind: "agentOrHybrid" }
+  | { kind: "departmentOrReview"; departmentId: string | null }
   | { kind: "department"; departmentId: string | null; viewerId: string }
   | { kind: "assignedTo"; viewerId: string };
 
 export function visibilityFilter(viewer: TaskViewer): VisibilityFilter {
   switch (viewer.role) {
     case "OWNER":
-    case "AUDITOR":
-    case "REVIEWER":
-      return { kind: "all" };
     case "COORDINATOR":
-      return { kind: "agentOrHybrid" };
+    case "AUDITOR":
+      return { kind: "all" };
+    case "REVIEWER":
+      return { kind: "departmentOrReview", departmentId: viewer.departmentId ?? null };
     case "DEPARTMENT_MANAGER":
       return { kind: "department", departmentId: viewer.departmentId ?? null, viewerId: viewer.id };
     default:

@@ -124,7 +124,20 @@ test("assignment, visibility and accountability follow the task's shape", { skip
   assert.ok(ownerList.includes(humanId) && ownerList.includes(agentTaskId), "the owner sees both shapes");
   const coordinatorList = ids(await call("/api/v1/tasks", { token: coordinator.token }));
   assert.ok(coordinatorList.includes(agentTaskId), "the coordinator follows agent work");
-  assert.ok(!coordinatorList.includes(humanId), "the coordinator does not own a person's task");
+  assert.ok(coordinatorList.includes(humanId), "the coordinator sees human tasks too");
+
+  // Reading and writing share one scope: a member cannot touch a task they cannot see.
+  const outsider = await call(`/api/v1/tasks?id=${humanId}`, {
+    method: "PATCH",
+    token: personB.token,
+    body: { title: "hijacked" }
+  });
+  assert.ok(
+    [403, 404].includes(outsider.status),
+    `a member outside the task's scope must not modify it (got ${outsider.status})`
+  );
+  const stillThere = ids(await call("/api/v1/tasks", { token: personA.token })).includes(humanId);
+  assert.ok(stillThere, "the task survives the refused edit");
 });
 
 test("a task with neither an agent nor a person is refused", { skip }, async () => {

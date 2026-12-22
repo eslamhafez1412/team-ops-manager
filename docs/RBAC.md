@@ -56,26 +56,34 @@ over HTTP.
 
 | Shape | `assigneeAgentId` | `assignedUserId` | Executes | Follow-up | Visible to |
 | --- | --- | --- | --- | --- | --- |
-| Human task | — | set | the person | the same person | OWNER, the department manager, the assignee, REVIEWER/AUDITOR (audit scope) |
-| Agent task | set | — | the agent | the department manager (OWNER when the department has none) | OWNER, COORDINATOR, the agent's department manager, AUDITOR (read) |
-| Hybrid task | set | set | the agent | the assigned person | OWNER, COORDINATOR, the department manager, the assigned person, REVIEWER/AUDITOR |
+| Human task | — | set | the person | the same person | OWNER, COORDINATOR, the department manager, the assignee, REVIEWER of that department, AUDITOR |
+| Agent task | set | — | the agent | the department manager (OWNER when the department has none) | OWNER, COORDINATOR, the agent's department manager, AUDITOR, REVIEWER of that department |
+| Hybrid task | set | set | the agent | the assigned person | OWNER, COORDINATOR, the department manager, the assigned person, REVIEWER of that department, AUDITOR |
 | No assignee | — | — | — | — | refused at creation with `400` |
 
 Rules that follow from the table:
 
-- **Department manager** means an account whose `User.departmentId` is the task's
-  department (migration `20261222190000_model_c_assignment`). An account that manages no
-  department falls back to "only what is assigned to me", never to everything.
-- **COORDINATOR does not see human-only tasks.** A task that belongs to one person is that
-  person's and their department's; it is not part of the coordination queue. Agent and
-  hybrid tasks are.
-- **REVIEWER and AUDITOR read everything and write nothing** — they hold no
-  `tasks.manage` or `tasks.archive`.
-- **Rule 5, agent-only work needs a human path to closure.** A task created with an agent
-  and no person gets `ownerApprovalRequired = true`, so it passes
-  `approvals.request` → `approvals.decide` before it can close. Add a person and the task
-  keeps whatever the caller asked for.
+- **One department per manager (v1.0.0).** "Department manager" means an account whose
+  `User.departmentId` is the task's department (migration
+  `20261222190000_model_c_assignment`). If a manager ever needs several departments, that
+  column becomes a join table; nothing else changes. An account that manages no department
+  falls back to "only what is assigned to me", never to everything.
+- **COORDINATOR sees every task**, human and agent alike: coordination needs both.
+- **AUDITOR sees everything, read-only.** It holds no `tasks.manage` or `tasks.archive`.
+- **REVIEWER sees the tasks of their own department, plus anything in `REVIEW`** from any
+  department — that is the queue it is named for. A reviewer with no department sees only
+  the review queue.
+- **Rule 5 stays broad for v1.0.0.** Any task with an agent and no human assignee is created
+  with `ownerApprovalRequired = true`, so it passes `approvals.request` → `approvals.decide`
+  before it can close. Narrowing that to "external actions only" needs a column on `Agent`,
+  because `requires_owner_approval_for_external_actions` lives in `config/agents.json` and
+  is not stored per agent.
 - **`MANAGER`** (agent management) has no implicit task visibility: it sees what is
   assigned to it.
-- Visibility scopes the read. `POST`/`PATCH`/`DELETE` on a task stay with `tasks.manage`
-  and `tasks.archive`, so a coordinator can still act on a task they cannot list.
+- **Reading and writing share one scope.** `PATCH /api/v1/tasks?id=…` and
+  `DELETE /api/v1/tasks?id=…` load the task, apply the same visibility rule, and answer
+  `404 Task not found.` for a task outside the caller's scope — `404` rather than `403` so
+  the answer does not confirm that the task exists. The attempt is written to the audit log
+  as `authz.denied` with `operation` (`task.update` or `task.archive`). This is defence in
+  depth today (only OWNER and COORDINATOR hold `tasks.manage`, and both see everything), and
+  it keeps the invariant true if the matrix ever changes.

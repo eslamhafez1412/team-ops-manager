@@ -8,7 +8,13 @@ import type {
   TaskStatus as CoreStatus
 } from "../../../src/core/types.js";
 import { conflict, notFound, badRequest, forbidden } from "../http.js";
-import { hasAssignee, requiresOwnerApproval, visibilityFilter } from "../../../src/core/task-visibility.js";
+import {
+  canViewTask,
+  hasAssignee,
+  requiresOwnerApproval,
+  visibilityFilter
+} from "../../../src/core/task-visibility.js";
+import { logger } from "../logger.js";
 import { updateTaskWithVersion } from "../concurrency.js";
 
 /**
@@ -43,6 +49,33 @@ type StoredTask = {
   archivedAt: Date | null;
   version: number;
 };
+
+/**
+ * Model C: reading and writing share one scope. A task outside the actor's visibility
+ * answers 404 (not 403, which would confirm it exists) and the attempt is audited.
+ */
+async function assertVisible(
+  actor: TaskActor,
+  task: StoredTask,
+  operation: "task.update" | "task.archive"
+): Promise<void> {
+  if (canViewTask(actor, task)) return;
+  try {
+    await prisma.auditEvent.create({
+      data: {
+        actorId: actor.id,
+        action: "authz.denied",
+        entityType: "task",
+        entityId: task.id,
+        taskId: task.id,
+        details: { operation, role: actor.role, reason: "outside the viewer's task scope" }
+      }
+    });
+  } catch (err) {
+    logger.error({ err, taskId: task.id, operation }, "failed to record authz.denied audit event");
+  }
+  throw notFound("Task not found.");
+}
 
 function jsonStrings(value: Prisma.JsonValue): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [];
@@ -84,8 +117,10 @@ export const taskService = {
     const scope: Prisma.TaskWhereInput =
       filter.kind === "all"
         ? {}
-        : filter.kind === "agentOrHybrid"
-          ? { assigneeAgentId: { not: null } }
+        : filter.kind === "departmentOrReview"
+          ? filter.departmentId
+            ? { OR: [{ departmentId: filter.departmentId }, { status: "REVIEW" }] }
+            : { status: "REVIEW" }
           : filter.kind === "department"
             ? filter.departmentId
               ? { OR: [{ departmentId: filter.departmentId }, { assignedUserId: filter.viewerId }] }
@@ -202,6 +237,7 @@ export const taskService = {
     const before = await taskRepository.findById(id);
     if (!before) throw notFound("Task not found.");
     const stored = before as unknown as StoredTask;
+    await assertVisible(actor, stored, "task.update");
 
     if (Object.hasOwn(patch, "version") && patch.version !== undefined && patch.version !== stored.version) {
       throw conflict(
@@ -304,6 +340,7 @@ export const taskService = {
   async archive(actor: TaskActor, id: string) {
     const target = await taskRepository.findForArchive(id);
     if (!target) throw notFound("Task not found.");
+    await assertVisible(actor, target as unknown as StoredTask, "task.archive");
     if (target.archivedAt) {
       return { archived: true, id: target.id, archivedAt: target.archivedAt.toISOString() };
     }
