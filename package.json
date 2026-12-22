@@ -1,6 +1,6 @@
 {
   "name": "team-ops-manager",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "private": true,
   "type": "module",
   "description": "Governed team operations manager: tasks, approvals, RBAC, audit log, offline Android client",
