@@ -6,6 +6,20 @@ import { childLogger } from "./logger.js";
  * Phase 2.2: every route answers a failure in one shape —
  * { code, message, requestId } — and never leaks an internal message.
  */
+/**
+ * True when the caller says it is the web page (`X-Client-Type: web`).
+ *
+ * It decides one thing only: whether that client is given a refresh token. A token the
+ * page cannot revoke is a token a script on the page can carry off for thirty days, so
+ * the web gets an access token and signs in again when it runs out. The header opts out
+ * rather than in, because an installed Android app that never sends it must keep working.
+ */
+export function isWebClient(req: VercelRequest): boolean {
+  const header = req.headers["x-client-type"];
+  const value = Array.isArray(header) ? header[0] : header;
+  return typeof value === "string" && value.trim().toLowerCase() === "web";
+}
+
 export type ApiHandler = (req: VercelRequest, res: VercelResponse) => Promise<unknown> | unknown;
 
 export class ApiError extends Error {

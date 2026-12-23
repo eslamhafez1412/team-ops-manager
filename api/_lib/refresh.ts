@@ -81,6 +81,25 @@ export async function issueSession(
   };
 }
 
+/**
+ * A session for a client that keeps no refresh token. The web page is one: a token it
+ * cannot revoke is a token a script on the page can steal for thirty days, so the server
+ * does not issue one there. No refresh row is created either — issuing and dropping it
+ * would only leave a live row nobody can use.
+ */
+export interface AccessSession {
+  token: string;
+  tokenType: "Bearer";
+  expiresAt: string;
+}
+
+export function issueAccessOnly(user: { authSubject: string; tokenVersion: number }): AccessSession | null {
+  const secret = requireSecret();
+  if (!secret) return null;
+  const access = signToken(user.authSubject, secret, resolveAccessTtl(), user.tokenVersion);
+  return { token: access.token, tokenType: "Bearer", expiresAt: access.expiresAt };
+}
+
 export type RotateResult =
   | { ok: true; session: SessionPair; userId: string }
   | { ok: false; reason: "unknown" | "expired" | "reused" | "inactive" | "unconfigured" };

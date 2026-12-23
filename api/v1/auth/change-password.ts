@@ -3,8 +3,8 @@ import { prisma } from "../../_lib/db.js";
 import { userRepository } from "../../_lib/repositories/user-repository.js";
 import { requireUser } from "../../_lib/auth.js";
 import { hashPassword, verifyPassword } from "../../_lib/password.js";
-import { issueSession, revokeAllSessions } from "../../_lib/refresh.js";
-import { ApiError, withRequest } from "../../_lib/http.js";
+import { issueAccessOnly, issueSession, revokeAllSessions } from "../../_lib/refresh.js";
+import { ApiError, isWebClient, withRequest } from "../../_lib/http.js";
 import { parse } from "../../_lib/validate.js";
 import { changePasswordSchema } from "../../_lib/schemas.js";
 import { limit } from "../../_lib/rate-limit.js";
@@ -56,14 +56,14 @@ async function handler(req: VercelRequest, res: VercelResponse) {
     // Phase 2.1: the write lives in the repository; the route keeps the policy.
     const row = await userRepository.applyNewPassword(user.id, passwordHash);
     const revoked = await revokeAllSessions(prisma, user.id);
+    const account = { id: user.id, authSubject: stored.authSubject, tokenVersion: row.tokenVersion };
+    // Same rule as sign-in: the web page gets an access token and no refresh token.
     const session =
-      revoked >= 0
-        ? await issueSession(
-            prisma,
-            { id: user.id, authSubject: stored.authSubject, tokenVersion: row.tokenVersion },
-            ua
-          )
-        : null;
+      revoked < 0
+        ? null
+        : isWebClient(req)
+          ? issueAccessOnly(account)
+          : await issueSession(prisma, account, ua);
     if (!session) {
       return res.status(503).json({ error: "Authentication service is not configured." });
     }

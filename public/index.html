@@ -104,6 +104,11 @@
     options = options || {};
     var headers = { "content-type": "application/json" };
     if (state.token) headers.authorization = "Bearer " + state.token;
+    if (options.headers) {
+      for (var name in options.headers) {
+        if (Object.prototype.hasOwnProperty.call(options.headers, name)) headers[name] = options.headers[name];
+      }
+    }
     return fetch(path, {
       method: options.method || "GET",
       headers: headers,
@@ -237,7 +242,13 @@
     event.preventDefault();
     clear($("login-error"));
     $("login-btn").disabled = true;
-    api("/api/v1/auth/login", { method: "POST", body: { email: $("email").value.trim(), password: $("password").value } })
+    // The header is how the server knows not to hand this page a thirty-day refresh token
+    // it has no way to revoke. Without it the page still works, but it gets one.
+    api("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "x-client-type": "web" },
+      body: { email: $("email").value.trim(), password: $("password").value }
+    })
       .then(function (data) {
         state.token = data.token;
         localStorage.setItem(KEY, data.token);
