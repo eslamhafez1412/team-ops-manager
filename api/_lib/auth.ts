@@ -3,13 +3,24 @@ import { prisma } from "./db.js";
 import { verifyToken } from "./tokens.js";
 
 /**
- * Access tokens issued before the jti claim existed stop being accepted here. The value
- * is the release that added the claim (2026-12-23, 22:30 UTC) plus the longest access
- * token lifetime, so no token from before it can still be valid. After it, a token
- * without a jti is refused: a future bug that forgets to issue one cannot slip past the
- * denylist.
+ * Tokens issued before this date lack `jti` and are accepted without a denylist check.
+ * Chosen as deploy day end; a delayed deployment means stricter (immediate rejection).
+ * After it, a token without a jti is refused, so a future bug that forgets to issue one
+ * cannot slip past the denylist.
+ *
+ * `AUTH_LEGACY_TOKEN_CUTOFF` (an ISO date) overrides it, which is how the tests exercise
+ * both sides of the line without waiting for a date.
  */
-const LEGACY_TOKEN_CUTOFF = Date.parse("2026-12-23T23:00:00Z");
+const DEFAULT_LEGACY_TOKEN_CUTOFF = Date.parse("2026-12-23T23:00:00Z");
+
+export function legacyTokenCutoff(): number {
+  const raw = (process.env.AUTH_LEGACY_TOKEN_CUTOFF ?? "").trim();
+  if (raw) {
+    const parsed = Date.parse(raw);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return DEFAULT_LEGACY_TOKEN_CUTOFF;
+}
 
 export interface AuthenticatedUser {
   id: string;
@@ -76,7 +87,7 @@ export async function requireUser(
   // A token without a jti predates the claim. Those are accepted only until the window
   // below closes — thirty minutes after the release that started issuing jti, which is
   // as long as any of them could still be valid — and refused after it.
-  if (!payload.jti && Date.now() > LEGACY_TOKEN_CUTOFF) {
+  if (!payload.jti && Date.now() > legacyTokenCutoff()) {
     res.status(401).json({ error: "Invalid or expired access token." });
     return null;
   }
