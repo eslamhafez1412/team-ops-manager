@@ -2,8 +2,8 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { userRepository } from "../../_lib/repositories/user-repository.js";
 import { prisma } from "../../_lib/db.js";
 import { DUMMY_HASH, verifyPassword } from "../../_lib/password.js";
-import { issueSession } from "../../_lib/refresh.js";
-import { ApiError, withRequest } from "../../_lib/http.js";
+import { issueAccessOnly, issueSession } from "../../_lib/refresh.js";
+import { ApiError, isWebClient, withRequest } from "../../_lib/http.js";
 import { parse } from "../../_lib/validate.js";
 import { loginSchema } from "../../_lib/schemas.js";
 import { limit } from "../../_lib/rate-limit.js";
@@ -44,8 +44,21 @@ async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   const ua = typeof req.headers["user-agent"] === "string" ? req.headers["user-agent"] : null;
-  const session = await issueSession(prisma, user, ua);
+  // The web page keeps no refresh token (see isWebClient); everything else gets the pair.
+  const web = isWebClient(req);
+  const session = web ? issueAccessOnly(user) : await issueSession(prisma, user, ua);
   if (!session) throw new ApiError(503, "AUTH_NOT_CONFIGURED", "Authentication service is not configured.");
+
+  if (!web) {
+    // The header opts out, so a page that forgets it falls back to a refresh token. This
+    // line makes that visible instead of silent: the value is the header or "missing".
+    const header = req.headers["x-client-type"];
+    const raw = Array.isArray(header) ? header[0] : header;
+    logger.info(
+      { clientType: typeof raw === "string" && raw.trim() ? raw.trim() : "missing" },
+      "login issued a refresh token"
+    );
+  }
 
   await userRepository.resetLoginAndAudit(user.id);
 
