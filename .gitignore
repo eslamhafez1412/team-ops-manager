@@ -1,4 +1,7 @@
-node_modules/
+# No trailing slash: a pattern ending in one matches directories only, which is how a
+# symlink named node_modules got committed in 49472d3. Without the slash it matches
+# the directory and the symlink.
+node_modules
 .next/
 dist/
 build/
