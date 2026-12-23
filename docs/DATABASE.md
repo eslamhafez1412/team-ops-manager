@@ -11,7 +11,7 @@ as a migration in `prisma/migrations/`.
 | `RefreshToken` | One row per issued refresh token; only the SHA-256 hash is stored |
 | `Department` | Name, description, `isPrivate` |
 | `Agent` | Provider, role, capabilities, connection status, department |
-| `Task` | Assignee, deliverable, acceptance criteria, status, priority, `version` |
+| `Task` | Assignee, deliverable, acceptance criteria, status, priority, due date, `version` |
 | `ApprovalRequest` | One decision on a task: pending, approved or rejected |
 | `AuditEvent` | Actor, action, entity, details, time |
 

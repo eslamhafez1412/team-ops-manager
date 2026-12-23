@@ -99,7 +99,7 @@ flowchart TB
 
 Four layers: a client that never touches the database, an HTTP layer that only knows about requests, an authorization layer that runs before any handler, and domain services that own the rules.
 
-- **The server is the product.** The rules are pure functions in `src/core/`: the task state transitions and their gates in `src/core/task-workflow.ts`, who may see which task in `src/core/task-visibility.ts`, and the owner-only approval decision in `src/core/approval-policy.ts`. The API applies them: `api/_lib/services/task-service.ts` turns visibility into a query filter and writes the task audit rows, `api/_lib/services/approval-service.ts` adds the database rules over the approval policy and writes the approval audit rows, and `api/_lib/rbac.ts` holds the permission matrix and records every refused request as `authz.denied`. The same handlers run on Express in the container and on Vercel (`src/server.ts`, `Dockerfile`).
+- **The server is the product.** The rules are pure functions in `src/core/`: the task state transitions and their gates in `src/core/task-workflow.ts`, who may see which task in `src/core/task-visibility.ts`, and the owner-only approval decision in `src/core/approval-policy.ts`. The API applies them: `api/_lib/services/task-service.ts` turns visibility into a query filter and writes the task audit rows, `api/_lib/services/approval-service.ts` adds the database rules over the approval policy and writes the approval audit rows, and `api/_lib/rbac.ts` holds the permission matrix and records every refused request as `authz.denied`. The same handler modules run on Vercel, one function per file under `api/`, and on Express in the container through `src/server.ts` (`Dockerfile`).
 - **Android is a thin UI.** `android/app/src/main/java/io/github/eslamhafez1412/teamops/data/Api.kt` is HTTP and JSON only, with no domain rules. A change made offline is queued in Room and WorkManager (`data/local/OfflineRepository.kt`, `sync/SyncWorker.kt`) and replayed through the same API, so the cache is never treated as the truth: a 409 conflict reloads from the server.
 - **Every rule the client shows is a copy of a server rule, and the copies are not all exact.** The transition graph is exact. The completion pre-check is looser: any loaded `APPROVED` approval counts, and the owner-only rule is not checked. The role gates disagree with the matrix in both directions: the agent and member buttons go to `OWNER` and `COORDINATOR`, while the server lets `OWNER` and `MANAGER` manage agents and only `OWNER` manage accounts, and the new-task button is hidden from `DEPARTMENT_MANAGER`, which the matrix allows. None of these copies changes server state; only the server's handler does.
 - **The web is login, read, and change password.** `public/index.html` makes exactly three POSTs, `/api/v1/auth/login`, `/api/v1/auth/change-password` and `/api/v1/auth/logout`, and reads tasks, approvals, agents, departments and the current user with GETs. Those three are its only writes, and none of them creates, edits or deletes a task, agent or department.
@@ -109,6 +109,8 @@ Four layers: a client that never touches the database, an HTTP layer that only k
 - Every task and approval update carries a `version`; a writer that read an older one gets a `409` instead of silently overwriting the newer row ([docs/DATABASE.md](docs/DATABASE.md)).
 - Every change to an account, an agent, a department, a task or an approval writes an audit row with `actor`, `action`, `entity`, `before`/`after` details and the time, and a refused request writes one too.
 - The directory mirror is opt-in and read-only: it stays off until `DIRECTORY_BASE_URL` and its restricted role are set, and that role is denied every manager table ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+
+The data model is in [docs/DATABASE.md](docs/DATABASE.md): a task's assignee, deliverable, acceptance criteria, priority and due date; a department holding people, agents and tasks; an agent's provider, role, capabilities and connection status.
 
 ### The request path
 
@@ -269,6 +271,7 @@ The first run fails loudly on purpose: a missing setting stops the server instea
 | Android: `SDK location not found` | Set `ANDROID_HOME`, or add `sdk.dir=...` to `android/local.properties`, which is git-ignored. |
 | The Android app never loads, or the connection is refused | `API_BASE_URL` still points at the example host. Build with `-Papp.apiBaseUrl=http://<your-host>:3000`, the property `android/app/build.gradle.kts` reads, or change the default there. |
 | `/app-update.json` answers `503` | `UPDATE_VERSION_CODE`, `UPDATE_VERSION_NAME`, `UPDATE_APK_FILE` and `UPDATE_APK_SHA256` are not set for that environment. |
+| A Vercel Hobby deployment stops at the function limit | `api/` holds 15 route files and Vercel creates one function per file; Hobby allows 12 per deployment. Deploying here needs either a single-function layout (e.g. Express as one handler) or a different host. |
 
 ## License
 

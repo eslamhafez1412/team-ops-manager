@@ -11,7 +11,7 @@ The diagrams live in [the README](../README.md); this file records the decisions
 | Authentication | `api/_lib/auth.ts`, `tokens.ts`, `refresh.ts` | Who is calling, and whether the session is still valid. |
 | Authorization | `api/_lib/rbac.ts` | One matrix: route → permission → roles. |
 | Domain | `src/core/`, `api/_lib/services/` | Task workflow, approval policy, transitions. |
-| Persistence | `prisma/`, `api/_lib/repositories/` | PostgreSQL through Prisma; no SQL in handlers. |
+| Persistence | `prisma/`, `api/_lib/repositories/` | PostgreSQL through Prisma, see [DATABASE.md](DATABASE.md); no SQL in handlers. |
 | Audit | `api/_lib/logger.ts`, `AuditEvent` | Every write and every refusal, with actor and time. |
 
 ## Trust model
