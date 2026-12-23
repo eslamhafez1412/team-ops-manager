@@ -4,7 +4,7 @@
 // directly. Two cases are run against the built server itself, because the point of the
 // change is what the process does at boot, not what a function returns.
 
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { MIN_SECRET_LENGTH, WEAK_OWNER_PASSWORDS, checkBootEnv } from "../dist/src/env-guard.js";
@@ -16,6 +16,23 @@ const STRONG_PASSWORD = "owner-pass-9f3a";
 function variables(problems) {
   return problems.map((problem) => `${problem.level}:${problem.variable}`);
 }
+
+/**
+ * Every server this file starts, so none survives the file: killed after the last test,
+ * and again if the process exits first. A test that fails or times out therefore cannot
+ * leave a listening server behind.
+ */
+const started = new Set();
+
+function killAll() {
+  for (const child of started) {
+    if (child.exitCode === null) child.kill("SIGKILL");
+  }
+  started.clear();
+}
+
+after(killAll);
+process.once("exit", killAll);
 
 /** Starts the built server and collects what it prints, without waiting for a database. */
 function startServer(env) {
@@ -37,13 +54,15 @@ function startServer(env) {
   child.stderr.on("data", (chunk) => {
     output += chunk;
   });
+  started.add(child);
+  child.on("exit", () => started.delete(child));
   return { child, output: () => output, port };
 }
 
 function waitForExit(child, ms = 15000) {
   return new Promise((resolve) => {
     const timer = setTimeout(() => {
-      child.kill();
+      child.kill("SIGKILL");
       resolve("timeout");
     }, ms);
     child.on("exit", (code) => {
@@ -186,6 +205,6 @@ test("the server starts when both values are acceptable", async () => {
     assert.ok(started, `the server did not start: ${run.output()}`);
     assert.doesNotMatch(run.output(), /Refusing to start/, "nothing may be refused");
   } finally {
-    if (run.child.exitCode === null) run.child.kill();
+    if (run.child.exitCode === null) run.child.kill("SIGKILL");
   }
 });
