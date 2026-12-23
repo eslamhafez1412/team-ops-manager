@@ -63,8 +63,12 @@ const ownerName = process.env.OWNER_DISPLAY_NAME ?? "Project Owner";
 if (ownerEmail && ownerPassword) {
   const email = ownerEmail.trim().toLowerCase();
   const existing = await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } } });
-  const passwordHash = await hashPassword(ownerPassword);
-  if (existing) {
+  // A restart must never undo a password changed inside the app; reset only on request.
+  const reset = process.env.OWNER_PASSWORD_RESET === "true";
+  if (existing && !reset) {
+    console.log("owner exists, left unchanged:", email);
+  } else if (existing) {
+    const passwordHash = await hashPassword(ownerPassword);
     await prisma.user.update({
       where: { id: existing.id },
       data: {
@@ -73,11 +77,17 @@ if (ownerEmail && ownerPassword) {
         active: true,
         passwordHash,
         failedLoginCount: 0,
-        lockedUntil: null
+        lockedUntil: null,
+        tokenVersion: { increment: 1 }
       }
+    });
+    await prisma.refreshToken.updateMany({
+      where: { userId: existing.id, revokedAt: null },
+      data: { revokedAt: new Date() }
     });
     console.log("owner updated:", email);
   } else {
+    const passwordHash = await hashPassword(ownerPassword);
     const created = await prisma.user.create({
       data: {
         displayName: ownerName,

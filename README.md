@@ -165,7 +165,7 @@ PostgreSQL and Node.
 One command for a full stack: PostgreSQL, the API and the web UI.
 
 ```bash
-cp .env.example .env          # set AUTH_JWT_SECRET (openssl rand -hex 32) and OWNER_PASSWORD
+cp .env.example .env          # set AUTH_JWT_SECRET (openssl rand -hex 32), POSTGRES_PASSWORD and OWNER_PASSWORD
 docker compose up --build     # http://localhost:3000
 ```
 
@@ -173,6 +173,17 @@ The first start applies the migrations and creates the owner account from `.env`
 (`SEED_ON_START=false` skips the seed). The database lives in the `db-data` volume; remove
 it with `docker compose down -v` when you want a clean slate. Secrets stay in `.env`, which
 is ignored by git — nothing is baked into the image or the compose file.
+
+`POSTGRES_PASSWORD` has no default: the stack refuses to start without it, and the database
+is published on `127.0.0.1` only. **If you already ran an older copy of this stack**, your
+`db-data` volume was created with the old built-in password. Put that password in
+`POSTGRES_PASSWORD` before the next `docker compose up`, or the API cannot reach the
+database; the alternative is `docker compose down -v` and a fresh password, which deletes
+the data.
+
+A restart does not touch the owner password any more. It is rewritten from `OWNER_PASSWORD`
+only when `OWNER_PASSWORD_RESET=true` for that one start, and that reset also ends every
+open session.
 
 ## Run it locally
 
@@ -207,7 +218,9 @@ No secret belongs in the repository. Names only, see `.env.example`:
 | `AUTH_JWT_SECRET` | HS256 signing key, at least 32 characters |
 | `AUTH_ACCESS_TOKEN_TTL_SECONDS` | Access token lifetime, clamped to 900–1800 |
 | `AUTH_REFRESH_TOKEN_TTL_DAYS` | Refresh token lifetime, 1–90 |
-| `OWNER_EMAIL`, `OWNER_DISPLAY_NAME`, `OWNER_PASSWORD` | One-time bootstrap of the first owner account |
+| `OWNER_EMAIL`, `OWNER_DISPLAY_NAME`, `OWNER_PASSWORD` | Bootstrap of the first owner account. `OWNER_PASSWORD` is used when the account is created, and on a restart only with `OWNER_PASSWORD_RESET=true` |
+| `OWNER_PASSWORD_RESET` | `true` for one start only: rewrites the owner password from `OWNER_PASSWORD` and ends every open session. Left `false`, a restart leaves the password set inside the app alone |
+| `POSTGRES_PASSWORD` | Password of the database in `docker-compose.yml`. Required, with no default. Letters and digits only, because it is placed in the connection URL. For an existing `db-data` volume, the password that volume was created with |
 | `APP_BASE_URL` | Public base URL used by the update manifest |
 | `PORT`, `APP_ENV`, `LOG_LEVEL` | Runtime knobs |
 | `TRUST_PROXY` | `true` behind a proxy that sets `X-Forwarded-For`, so the rate limiter keys on the client address instead of the connection's. Off by default: the header is otherwise a value the caller writes. |
@@ -297,6 +310,8 @@ half-working. These are the messages you are most likely to meet.
 | `Error: P1001: Can't reach database server` | `DATABASE_URL` points at nothing. Start PostgreSQL and check host, port and credentials. |
 | `Error: P3005: The database schema is not empty` | `migrate dev` on a database that already has tables. Use `npx prisma migrate deploy`, or reset a throwaway database with `npx prisma migrate reset`. |
 | Login answers `503 Authentication service is not configured.` | `AUTH_JWT_SECRET` is missing or shorter than 32 characters. Generate one with `openssl rand -hex 32` and restart. |
+| The owner password changed inside the app is refused after a restart | An older build rewrote the password from `OWNER_PASSWORD` on every start. This build only does that with `OWNER_PASSWORD_RESET=true`; sign in with the password set inside the app. |
+| `docker compose up` stops with `set POSTGRES_PASSWORD in .env` | The compose file no longer ships a default database password. Set `POSTGRES_PASSWORD` in `.env`; for an existing volume, the password it was created with. |
 | `npm run seed` prints `no owner credentials in env; skipped owner provisioning` | `OWNER_EMAIL` / `OWNER_PASSWORD` are empty. The seed reads `.env`, so fill them there and run it again. |
 | Login answers `401 Invalid email or password.` for the account you just seeded | The owner was never created (previous row), or the email differs in casing or whitespace. |
 | `npm test` skips the integration suites | They need a running deployment: set `API_BASE_URL`, `API_OWNER_EMAIL` and `API_OWNER_PASSWORD`. |

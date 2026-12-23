@@ -1,3 +1,5 @@
+import { childLogger } from "../../_lib/logger.js";
+import { requestIdOf } from "../../_lib/http.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { Pool } from "pg";
 import { requireUser } from "../../_lib/auth.js";
@@ -536,7 +538,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       if (mode === "seed") return await seedPrivateAgent(req, res);
       return await verifyPrivileges(res);
     } catch (error) {
-      return res.status(500).json({ error: `The ${mode} step failed.`, detail: (error as Error).message });
+      childLogger(requestIdOf(req)).error({ err: error, mode }, "maintenance step failed");
+      return res.status(500).json({ error: `The ${mode} step failed.` });
     }
   }
 

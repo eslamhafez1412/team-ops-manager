@@ -2,6 +2,45 @@
 
 Every release lists what changed and why. Versions follow the tags in this repository.
 
+## Unreleased
+
+Five findings from a security review, with behavioural tests for the first two. Nothing is
+released: this waits for the owner's approval, `main` is unchanged, and there is no tag.
+
+### Security
+
+- **A restart no longer overwrites the owner password.** `scripts/seed.mjs` used to hash
+  `OWNER_PASSWORD` and write it over the account on every start, so a password chosen inside
+  the app survived only until the next restart. The password is now written when the account
+  is created, and afterwards only when `OWNER_PASSWORD_RESET=true`. That reset also bumps
+  `tokenVersion` and revokes every open refresh token, so the sessions it replaces really end.
+- **A failed attempt during an active lock no longer moves the lock.** `recordFailedLogin`
+  counted and re-locked without looking at the lock it was already inside, so anyone could
+  keep an account locked for as long as they kept trying. An attempt that arrives while the
+  lock is active now returns the stored state unchanged.
+- **The compose database is no longer open to the network.** `docker-compose.yml` published
+  PostgreSQL on every interface and shipped a default password. The port is now bound to
+  `127.0.0.1` and `POSTGRES_PASSWORD` is required, with no fallback.
+- **`.env.example` no longer carries values that look usable.** `AUTH_JWT_SECRET` and
+  `OWNER_PASSWORD` start empty, and `POSTGRES_PASSWORD` and `OWNER_PASSWORD_RESET` are
+  documented there.
+- **A failed maintenance step no longer returns its internal error.** `directory.ts` logged
+  nothing and sent `error.message` to the caller; it now logs the error with the request id
+  and answers with the step's own message only.
+
+### Tests
+
+- **`tests/security-fixes.test.mjs` covers both behavioural fixes.** It runs the real seeding
+  script against a real PostgreSQL and a running API: a restart keeps a password changed
+  inside the app, a reset ends the sessions that were open, attempts during a lock leave
+  `lockedUntil` exactly where it was, and one failure after a lock does not lock again.
+  Both tests fail on the previous code and pass with these fixes.
+
+### Upgrading
+
+- An existing Docker user must set `POSTGRES_PASSWORD` to the password their `db-data` volume
+  was created with. The compose file no longer supplies one.
+
 ## v1.0.3
 
 Released by Eslam Hafez.

@@ -11,10 +11,10 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-teamops}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-teamops}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-team_ops_manager}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - db-data:/var/lib/postgresql/data
     healthcheck:
@@ -30,8 +30,8 @@ services:
         condition: service_healthy
     environment:
       # Inside the network the database is reachable as "db", not localhost.
-      DATABASE_URL: postgresql://${POSTGRES_USER:-teamops}:${POSTGRES_PASSWORD:-teamops}@db:5432/${POSTGRES_DB:-team_ops_manager}?schema=public
-      DATABASE_URL_UNPOOLED: postgresql://${POSTGRES_USER:-teamops}:${POSTGRES_PASSWORD:-teamops}@db:5432/${POSTGRES_DB:-team_ops_manager}?schema=public
+      DATABASE_URL: postgresql://${POSTGRES_USER:-teamops}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-team_ops_manager}?schema=public
+      DATABASE_URL_UNPOOLED: postgresql://${POSTGRES_USER:-teamops}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-team_ops_manager}?schema=public
       AUTH_JWT_SECRET: ${AUTH_JWT_SECRET:?set AUTH_JWT_SECRET in .env - openssl rand -hex 32}
       OWNER_EMAIL: ${OWNER_EMAIL:-owner@example.com}
       OWNER_DISPLAY_NAME: ${OWNER_DISPLAY_NAME:-Team Owner}
@@ -43,6 +43,7 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-}
       # The first start creates the schema and the owner account; later starts reuse them.
       SEED_ON_START: ${SEED_ON_START:-true}
+      OWNER_PASSWORD_RESET: ${OWNER_PASSWORD_RESET:-false}
     ports:
       - "${PORT:-3000}:3000"
     healthcheck:

@@ -157,11 +157,15 @@ Docker بيغطي أول اتنين للتشغيل المحلي: `docker compose
 أمر واحد بيشغّل كل حاجة: PostgreSQL والـAPI والواجهة.
 
 ```bash
-cp .env.example .env          # حط AUTH_JWT_SECRET (openssl rand -hex 32) و OWNER_PASSWORD
+cp .env.example .env          # حط AUTH_JWT_SECRET (openssl rand -hex 32) و POSTGRES_PASSWORD و OWNER_PASSWORD
 docker compose up --build     # http://localhost:3000
 ```
 
 أول تشغيل بيعمل المهاجرات وينشئ حساب المالك من `.env` (`SEED_ON_START=false` بيتخطى الـseed). قاعدة البيانات في volume اسمه `db-data`، وتمسحها بـ`docker compose down -v` لو عايز تبدأ من الأول. الأسرار كلها في `.env` وهو مستثنى من git — مفيش أي سر جوه الصورة ولا في ملف الـcompose.
+
+`POSTGRES_PASSWORD` ملهاش قيمة افتراضية: الـstack بيرفض يشتغل من غيرها، وقاعدة البيانات مفتوحة على `127.0.0.1` بس. **لو شغّلت نسخة قديمة من الـstack قبل كده**، الـvolume `db-data` بتاعك اتعمل بكلمة المرور الافتراضية القديمة: حطها في `POSTGRES_PASSWORD` قبل أول `docker compose up` جديد، وإلا الـAPI مش هيوصل للقاعدة. البديل هو `docker compose down -v` وكلمة مرور جديدة، وده بيمسح البيانات.
+
+إعادة التشغيل مبقتش تلمس كلمة مرور المالك. بتتكتب من `OWNER_PASSWORD` بس لما `OWNER_PASSWORD_RESET=true` في التشغيل ده لوحده، والـreset ده كمان بينهي كل الجلسات المفتوحة.
 
 ## التشغيل المحلي
 
@@ -196,7 +200,9 @@ npm run format:check # Prettier
 | `AUTH_JWT_SECRET` | مفتاح توقيع HS256، ٣٢ حرف على الأقل |
 | `AUTH_ACCESS_TOKEN_TTL_SECONDS` | عمر توكن الوصول، بين ٩٠٠ و١٨٠٠ ثانية |
 | `AUTH_REFRESH_TOKEN_TTL_DAYS` | عمر توكن التحديث، من ١ لـ٩٠ يوم |
-| `OWNER_EMAIL` / `OWNER_DISPLAY_NAME` / `OWNER_PASSWORD` | إنشاء أول مالك مرة واحدة |
+| `OWNER_EMAIL` / `OWNER_DISPLAY_NAME` / `OWNER_PASSWORD` | إنشاء أول مالك. `OWNER_PASSWORD` بتتستخدم وقت إنشاء الحساب، وفي إعادة التشغيل بس مع `OWNER_PASSWORD_RESET=true` |
+| `OWNER_PASSWORD_RESET` | `true` لتشغيل واحد بس: بتعيد كتابة كلمة مرور المالك من `OWNER_PASSWORD` وبتنهي كل الجلسات المفتوحة. وهي `false`، إعادة التشغيل بتسيب الكلمة اللي اتغيرت جوه التطبيق زي ما هي |
+| `POSTGRES_PASSWORD` | كلمة مرور قاعدة البيانات في `docker-compose.yml`. إلزامية وبدون افتراضي. حروف وأرقام بس، لأنها بتتحط جوه رابط الاتصال. ولو عندك volume `db-data` قديم، لازم الكلمة اللي اتعمل بيها |
 | `APP_BASE_URL` | العنوان العام اللي بيستخدمه manifest التحديث |
 | `PORT` / `APP_ENV` / `LOG_LEVEL` | إعدادات تشغيل |
 | `TRUST_PROXY` | `true` ورا reverse proxy موثوق بيحدد `X-Forwarded-For`، عشان الـrate limiter يحسب على عنوان العميل. الافتراضي false: الهيدر قيمته بيكتبها اللي بيبعت. |
@@ -280,6 +286,8 @@ docs/           المعمارية، المصادقة، الصلاحيات، ق�
 | `Error: P1001: Can't reach database server` | `DATABASE_URL` مش بيوصل لحاجة. شغّل PostgreSQL وراجع الهوست والبورت والبيانات. |
 | `Error: P3005: The database schema is not empty` | شغّلت `migrate dev` على قاعدة فيها جداول. استخدم `npx prisma migrate deploy`، أو `npx prisma migrate reset` لقاعدة تجريبية. |
 | الدخول بيرجّع `503 Authentication service is not configured.` | `AUTH_JWT_SECRET` ناقص أو أقل من ٣٢ حرف. اعمل واحد بـ `openssl rand -hex 32` وأعد التشغيل. |
+| كلمة المرور اللي اتغيرت جوه التطبيق بترفض بعد إعادة التشغيل | نسخة قديمة كانت بتعيد كتابتها من `OWNER_PASSWORD` مع كل تشغيل. النسخة دي بتعمل كده بس مع `OWNER_PASSWORD_RESET=true`؛ سجّل دخول بالكلمة اللي اتحطت جوه التطبيق. |
+| `docker compose up` بيقف بـ`set POSTGRES_PASSWORD in .env` | ملف الـcompose مبقتش فيه كلمة مرور افتراضية للقاعدة. حط `POSTGRES_PASSWORD` في `.env`؛ ولو عندك volume قديم، الكلمة اللي اتعمل بيها. |
 | `npm run seed` بيقول `no owner credentials in env; skipped owner provisioning` | `OWNER_EMAIL` / `OWNER_PASSWORD` فاضيين. السكريبت بيقرا `.env`، فاملأهم هناك وشغّله تاني. |
 | الدخول بيرجّع `401 Invalid email or password.` للحساب اللي لسه عملته | المالك ماتعملش (السطر اللي فوق)، أو الإيميل مختلف في حالة الحروف أو فيه مسافة. |
 | `npm test` بيتخطى اختبارات التكامل | محتاجة نشر شغال: ظبط `API_BASE_URL` و `API_OWNER_EMAIL` و `API_OWNER_PASSWORD`. |
