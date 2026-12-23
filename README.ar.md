@@ -99,7 +99,7 @@ flowchart TB
 
 أربع طبقات: عميل عمره ما يلمس قاعدة البيانات، طبقة HTTP بتعرف الطلبات بس، طبقة صلاحيات بتشتغل قبل أي handler، وخدمات مجال بتملك القواعد.
 
-- **السيرفر هو المنتج.** القواعد دوال نقية في `src/core/`: انتقالات حالة المهمة وشروطها في `src/core/task-workflow.ts`، ومين يشوف أنهي مهمة في `src/core/task-visibility.ts`، وقرار الموافقة المخصص للمالك في `src/core/approval-policy.ts`. والـAPI بيطبّقها: `api/_lib/services/task-service.ts` بيحوّل الرؤية لفلتر استعلام ويكتب سطور أوديت المهام، و`api/_lib/services/approval-service.ts` بيضيف قواعد قاعدة البيانات فوق سياسة الموافقة ويكتب سطور أوديت الموافقات، و`api/_lib/rbac.ts` فيه مصفوفة الصلاحيات وبيسجّل كل طلب مرفوض كـ`authz.denied`. نفس الـhandlers بتشتغل على Express جوه الكونتينر وعلى Vercel (`src/server.ts` و`Dockerfile`).
+- **السيرفر هو المنتج.** القواعد دوال نقية في `src/core/`: انتقالات حالة المهمة وشروطها في `src/core/task-workflow.ts`، ومين يشوف أنهي مهمة في `src/core/task-visibility.ts`، وقرار الموافقة المخصص للمالك في `src/core/approval-policy.ts`. والـAPI بيطبّقها: `api/_lib/services/task-service.ts` بيحوّل الرؤية لفلتر استعلام ويكتب سطور أوديت المهام، و`api/_lib/services/approval-service.ts` بيضيف قواعد قاعدة البيانات فوق سياسة الموافقة ويكتب سطور أوديت الموافقات، و`api/_lib/rbac.ts` فيه مصفوفة الصلاحيات وبيسجّل كل طلب مرفوض كـ`authz.denied`. نفس وحدات الـhandlers بتشتغل على Vercel، function لكل ملف تحت `api/`، وعلى Express جوه الكونتينر عن طريق `src/server.ts` (`Dockerfile`).
 - **الأندرويد واجهة رفيعة.** `android/app/src/main/java/io/github/eslamhafez1412/teamops/data/Api.kt` HTTP وJSON بس، من غير أي قواعد مجال. التغيير اللي بيتعمل بدون نت بيتحط في طابور في Room وWorkManager (`data/local/OfflineRepository.kt` و`sync/SyncWorker.kt`) ويتعاد إرساله عبر نفس الـAPI، فالكاش عمره ما بيتعامل كحقيقة: أي تعارض 409 بيرجّع التحميل من السيرفر.
 - **كل قاعدة بيوريها العميل هي نسخة من قاعدة على السيرفر، والنسخ مش كلها مطابقة.** جراف الانتقالات مطابق. الفحص القبلي للإكمال أوسع: أي موافقة حالتها `APPROVED` بتتحسب، وشرط المالك-بس مش متفحص. وبوابات الأدوار بتختلف مع المصفوفة في الاتجاهين: زراير الوكيل والعضو بتروح لـ`OWNER` و`COORDINATOR`، والسيرفر بيدي `OWNER` و`MANAGER` إدارة الوكلاء و`OWNER` بس إدارة الحسابات، وزرار المهمة الجديدة مستخبي عن `DEPARTMENT_MANAGER` اللي المصفوفة بتسمح له. مفيش نسخة من دول بتغيّر حالة السيرفر؛ الـhandler بتاع السيرفر بس هو اللي بيغيّر.
 - **الويب للدخول والقراءة وتغيير كلمة السر.** `public/index.html` بيعمل بالظبط 3 POSTs، `/api/v1/auth/login` و`/api/v1/auth/change-password` و`/api/v1/auth/logout`، وبيقرا المهام والموافقات والوكلاء والأقسام والمستخدم الحالي بـGET. كتاباته كلها POSTs مصادقة، ومفيش ولا واحدة منهم بتنشئ أو تعدّل أو تحذف مهمة أو وكيل أو قسم.
@@ -109,6 +109,8 @@ flowchart TB
 - كل تحديث لمهمة أو لطلب موافقة شايل `version`؛ اللي بيقرا نسخة أقدم بياخد `409` بدل ما يغطي على الأحدث بصمت ([docs/DATABASE.md](docs/DATABASE.md)).
 - أي تغيير في حساب أو وكيل أو قسم أو مهمة أو موافقة بيكتب سطر أوديت فيه `actor` و`action` و`entity` وتفاصيل `before`/`after` والوقت، والطلب المرفوض بيكتب سطر كمان.
 - مرآة الدليل اختيارية وقراءة بس: بتفضل مقفولة لحد ما `DIRECTORY_BASE_URL` والدور المقيّد بتاعها يتظبطوا، والدور ده ممنوع من كل جدول في المنجر ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+
+الموديل في [docs/DATABASE.md](docs/DATABASE.md): المهمة بمسؤول ومخرج مطلوب ومعايير قبول وأولوية وموعد تسليم؛ والقسم فيه ناس ووكلاء ومهام؛ والوكيل بسجل فيه المزوّد والدور والقدرات وحالة الاتصال.
 
 ### مسار الطلب
 
@@ -267,6 +269,7 @@ sequenceDiagram
 | أندرويد: `SDK location not found` | اضبط `ANDROID_HOME`، أو ضيف `sdk.dir=...` في `android/local.properties` وهو مستثنى من git. |
 | تطبيق الأندرويد مش بيفتح، أو الاتصال بيترفض | `API_BASE_URL` لسه بيشاور على هوست المثال. ابني بـ`-Papp.apiBaseUrl=http://<your-host>:3000`، وهو الخاصية اللي `android/app/build.gradle.kts` بيقراها، أو غيّر الافتراضي هناك. |
 | `/app-update.json` بيرد `503` | `UPDATE_VERSION_CODE` و`UPDATE_VERSION_NAME` و`UPDATE_APK_FILE` و`UPDATE_APK_SHA256` مش مضبوطين في البيئة دي. |
+| نشر Vercel على خطة Hobby بيقف عند حد الـfunctions | `api/` فيه 15 ملف route وVercel بيعمل function لكل ملف؛ وخطة Hobby بتسمح بـ12 في النشر الواحد. النشر هنا محتاج إما تخطيط function واحد (مثلًا Express كـhandler واحد) أو هوست تاني. |
 
 ## الترخيص
 
