@@ -25,7 +25,16 @@ abstract class ManagerDatabase : RoomDatabase() {
                     context.applicationContext,
                     ManagerDatabase::class.java,
                     "manager.db"
-                ).fallbackToDestructiveMigration().build().also { instance = it }
+                )
+                    // A destructive policy, stated instead of inherited: when the schema changes
+                    // and no migration covers it, Room drops the tables it manages and recreates
+                    // them, so the offline copy does not survive a schema change. Room's docs
+                    // name `false` as the exact equivalent of the deprecated no-argument call;
+                    // `true` would also drop tables Room does not manage, which is a behaviour
+                    // change this cleanup must not make.
+                    .fallbackToDestructiveMigration(dropAllTables = false)
+                    .build()
+                    .also { instance = it }
             }
     }
 }
