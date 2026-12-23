@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import express, { type ErrorRequestHandler, type RequestHandler } from "express";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { logger } from "../api/_lib/logger.js";
+import { checkBootEnv } from "./env-guard.js";
 import healthHandler from "../api/health.js";
 import meHandler from "../api/v1/me.js";
 import departmentsHandler from "../api/v1/departments.js";
@@ -24,6 +25,18 @@ function bridge(handler: ApiHandler): RequestHandler {
   return (req, res, next) => {
     Promise.resolve(handler(req as unknown as VercelRequest, res as unknown as VercelResponse)).catch(next);
   };
+}
+
+// Issue #4: refuse to start on a missing or weak value, before the port is opened.
+// Only the variable's name reaches the log; its value never does.
+const bootProblems = checkBootEnv(process.env);
+for (const problem of bootProblems) {
+  if (problem.level === "fatal") logger.error({ variable: problem.variable }, problem.message);
+  else logger.warn({ variable: problem.variable }, problem.message);
+}
+if (bootProblems.some((problem) => problem.level === "fatal")) {
+  console.error("Refusing to start until the environment above is fixed.");
+  process.exit(1);
 }
 
 const app = express();

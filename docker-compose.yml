@@ -38,6 +38,10 @@ services:
       OWNER_PASSWORD: ${OWNER_PASSWORD:?set OWNER_PASSWORD in .env}
       APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
       APP_ENV: ${APP_ENV:-development}
+      # The image itself is built for a deployment and sets NODE_ENV=production. This
+      # stack is the local one, so it says so: without this line the boot check would
+      # read the image's default and treat a laptop as production.
+      NODE_ENV: ${NODE_ENV:-development}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       PORT: "3000"
       TRUST_PROXY: ${TRUST_PROXY:-}
