@@ -78,6 +78,19 @@ jobs:
         # Robolectric resolves its android-all jar through Maven; pointing it at the same
         # repository the cache fills keeps a warm run off the network entirely.
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 -Drobolectric.dependency.repo.id=central
+      # Kept whatever the tests did: a red run is exactly when someone needs the report, and
+      # `if: always()` is what stops this step from being skipped then. Both paths start with
+      # `android/` because the Gradle module writes under app/build, not under the repo root.
+      - name: Upload unit test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: team-ops-unit-test-results
+          path: |
+            android/app/build/test-results/testDebugUnitTest/
+            android/app/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 5
       # The debug build compiles the debug source set only. This task compiles the release
       # one as well, so a release-only compile error fails here instead of on a dispatched
       # run that needs the signing key. It compiles: it does not assemble or package, so the
