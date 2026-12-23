@@ -1,6 +1,7 @@
 # Contributing
 
-Small project, few rules.
+Small project, few rules. By taking part you agree to the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 1. **No secrets.** Keys, tokens, passwords and database URLs come from environment
    variables only. `.env*` is ignored except `.env.example`.

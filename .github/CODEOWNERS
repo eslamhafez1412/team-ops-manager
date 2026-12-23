@@ -1,0 +1,8 @@
+# Every change needs a review from the maintainer.
+# https://docs.github.com/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+* @eslamhafez1412
+
+# The API and the permission matrix decide who may do what; a change there is worth the
+# maintainer's eyes even when the rest of the tree has other reviewers.
+/api/ @eslamhafez1412
+/docs/RBAC.md @eslamhafez1412

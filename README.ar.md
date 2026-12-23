@@ -279,4 +279,4 @@ docs/           المعمارية، المصادقة، الصلاحيات، ق�
 
 ## الترخيص
 
-MIT — شوف [LICENSE](LICENSE). للمساهمة: [CONTRIBUTING.md](CONTRIBUTING.md).
+MIT — شوف [LICENSE](LICENSE). للمساهمة: [CONTRIBUTING.md](CONTRIBUTING.md)، وبتنطبق [مدونة السلوك](CODE_OF_CONDUCT.md).
