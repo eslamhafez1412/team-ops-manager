@@ -117,10 +117,27 @@
     });
   }
 
+  var signingOut = false;
+
   function signOut() {
+    var token = state.token;
     state.token = null; state.user = null;
     localStorage.removeItem(KEY);
     show($("view-app"), false); show($("view-login"), true);
+    // Best effort, and after the device is already signed out: the server puts this
+    // token on its denylist, so it stops working now instead of when it expires. A
+    // refusal (expired, already revoked, offline) must not keep the user signed in here.
+    // Sent with fetch rather than api(): a 401 from this call must not call signOut again.
+    if (token && !signingOut) {
+      signingOut = true;
+      fetch("/api/v1/auth/logout", {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + token },
+        body: "{}"
+      }).catch(function () {
+        /* the token could not be retired on the server; nothing is left to do here */
+      }).then(function () { signingOut = false; });
+    }
   }
 
   function item(title, meta, pill) {

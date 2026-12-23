@@ -184,3 +184,14 @@ model RefreshToken {
   @@index([userId])
   @@index([expiresAt])
 }
+
+/// A signed-out access token, kept until the moment it would have expired anyway.
+/// The row is keyed by the token's jti, which is also the index the per-request check
+/// uses. Serverless instances share no memory, so this list has to live in the database.
+model RevokedToken {
+  jti       String   @id
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+}
