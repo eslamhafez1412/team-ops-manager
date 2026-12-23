@@ -93,7 +93,6 @@
 <script>
 (function () {
   var KEY = "team-ops-manager-token";
-  var REFRESH_KEY = "team-ops-manager-refresh";
   var state = { token: localStorage.getItem(KEY), user: null, tab: "tasks" };
 
   function $(id) { return document.getElementById(id); }
@@ -118,33 +117,25 @@
     });
   }
 
-  // The access token and the refresh token are kept apart: the access token is what the
-  // API calls use, the refresh token is what ends the session on the server.
-  function rememberSession(data) {
-    state.token = data.token;
-    localStorage.setItem(KEY, data.token);
-    if (data.refreshToken) localStorage.setItem(REFRESH_KEY, data.refreshToken);
-  }
-
   var signingOut = false;
 
   function signOut() {
-    var refreshToken = localStorage.getItem(REFRESH_KEY);
+    var token = state.token;
     state.token = null; state.user = null;
     localStorage.removeItem(KEY);
-    localStorage.removeItem(REFRESH_KEY);
     show($("view-app"), false); show($("view-login"), true);
-    // Best effort, and after the device is already signed out: the intent is clear, so a
+    // Best effort, and after the device is already signed out: the server puts this
+    // token on its denylist, so it stops working now instead of when it expires. A
     // refusal (expired, already revoked, offline) must not keep the user signed in here.
     // Sent with fetch rather than api(): a 401 from this call must not call signOut again.
-    if (refreshToken && !signingOut) {
+    if (token && !signingOut) {
       signingOut = true;
       fetch("/api/v1/auth/logout", {
         method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ refreshToken: refreshToken })
+        headers: { "content-type": "application/json", authorization: "Bearer " + token },
+        body: "{}"
       }).catch(function () {
-        /* the session could not be ended on the server; nothing is left to do here */
+        /* the token could not be retired on the server; nothing is left to do here */
       }).then(function () { signingOut = false; });
     }
   }
@@ -248,7 +239,8 @@
     $("login-btn").disabled = true;
     api("/api/v1/auth/login", { method: "POST", body: { email: $("email").value.trim(), password: $("password").value } })
       .then(function (data) {
-        rememberSession(data);
+        state.token = data.token;
+        localStorage.setItem(KEY, data.token);
         $("password").value = "";
         return data.user ? data.user : api("/api/v1/me").then(function (me) { return me.user; });
       })
@@ -269,7 +261,7 @@
     $("pw-btn").disabled = true;
     api("/api/v1/auth/change-password", { method: "POST", body: { currentPassword: $("cur").value, newPassword: $("nw").value } })
       .then(function (data) {
-        if (data.token) { rememberSession(data); }
+        if (data.token) { state.token = data.token; localStorage.setItem(KEY, data.token); }
         $("cur").value = ""; $("nw").value = "";
         $("pw-msg").textContent = "اتغيرت. أي جلسة قديمة اتقفلت.";
         $("pw-msg").style.display = "block";

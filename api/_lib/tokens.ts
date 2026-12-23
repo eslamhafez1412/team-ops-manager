@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 
 export interface TokenPayload {
   sub: string;
@@ -6,6 +6,13 @@ export interface TokenPayload {
   tv: number;
   iat: number;
   exp: number;
+  /**
+   * Identifies this one token, so signing out can retire it before it expires.
+   * Tokens issued before this claim existed carry no jti and are accepted without the
+   * denylist check: they are already at most the access TTL old, and refusing them
+   * would end live sessions on deploy.
+   */
+  jti?: string;
 }
 
 /**
@@ -44,7 +51,10 @@ export function signToken(
   const now = Math.floor(Date.now() / 1000);
   const header = toBase64Url(Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" }), "utf8"));
   const payload = toBase64Url(
-    Buffer.from(JSON.stringify({ sub: subject, tv: tokenVersion, iat: now, exp: now + ttlSeconds }), "utf8")
+    Buffer.from(
+      JSON.stringify({ sub: subject, tv: tokenVersion, iat: now, exp: now + ttlSeconds, jti: randomUUID() }),
+      "utf8"
+    )
   );
   const signingInput = `${header}.${payload}`;
   const signature = toBase64Url(createHmac("sha256", secret).update(signingInput).digest());
@@ -77,7 +87,13 @@ export function verifyToken(token: string, secret: string): TokenPayload | null 
   const headerObject = header as { alg?: unknown; typ?: unknown } | null;
   if (!headerObject || headerObject.alg !== "HS256" || headerObject.typ !== "JWT") return null;
 
-  const claims = payload as { sub?: unknown; tv?: unknown; iat?: unknown; exp?: unknown } | null;
+  const claims = payload as {
+    sub?: unknown;
+    tv?: unknown;
+    iat?: unknown;
+    exp?: unknown;
+    jti?: unknown;
+  } | null;
   if (!claims || typeof claims.sub !== "string" || claims.sub.length === 0) return null;
   if (typeof claims.exp !== "number" || !Number.isFinite(claims.exp)) return null;
 
@@ -91,6 +107,7 @@ export function verifyToken(token: string, secret: string): TokenPayload | null 
     sub: claims.sub,
     tv: claims.tv,
     iat: typeof claims.iat === "number" ? claims.iat : now,
-    exp: claims.exp
+    exp: claims.exp,
+    ...(typeof claims.jti === "string" && claims.jti ? { jti: claims.jti } : {})
   };
 }
