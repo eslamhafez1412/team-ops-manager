@@ -2,9 +2,11 @@
 
 Every release lists what changed and why. Versions follow the tags in this repository.
 
-## Unreleased
+## v1.0.3
 
 Released by Eslam Hafez.
+
+**This release** covers the session-cache refresh with a test against a real Room database, stops a dispatched Android run without a signing key from failing CI, runs Android CI on every pull request to `main` (PRs #7 and #8), and adds the repository's community files: `CONTRIBUTING.md`, `SECURITY.md`, `README.ar.md`, the issue forms and the pull request template.
 
 ### Tests
 
