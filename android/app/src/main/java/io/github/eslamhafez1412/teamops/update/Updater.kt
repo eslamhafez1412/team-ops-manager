@@ -3,7 +3,6 @@ package io.github.eslamhafez1412.teamops.update
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.github.eslamhafez1412.teamops.BuildConfig
 import kotlinx.coroutines.Dispatchers
@@ -183,9 +182,15 @@ object Updater {
         return intent
     }
 
-    fun canInstall(context: Context): Boolean =
-        context.packageManager.canRequestPackageInstalls() ||
-            Settings.Secure.getInt(context.contentResolver, Settings.Secure.INSTALL_NON_MARKET_APPS, 0) == 1
+    /**
+     * The per-app "install unknown apps" permission is the only thing that gates an install
+     * on the versions this app supports: `canRequestPackageInstalls()` arrived in API 26 and
+     * minSdk is 26. The old global `INSTALL_NON_MARKET_APPS` setting was replaced by it in
+     * API 26 and is deprecated; reading it could answer true while the per-app permission is
+     * off, which sends the install intent to a system refusal instead of the message and the
+     * settings shortcut the person needs.
+     */
+    fun canInstall(context: Context): Boolean = context.packageManager.canRequestPackageInstalls()
 
     /** Case-insensitive, whitespace-tolerant comparison of two hex digests. */
     fun matchesSha256(expected: String, actual: String): Boolean {
