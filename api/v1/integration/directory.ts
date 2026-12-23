@@ -3,6 +3,7 @@ import { requestIdOf } from "../../_lib/http.js";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { Pool } from "pg";
 import { requireUser } from "../../_lib/auth.js";
+import { requirePermission } from "../../_lib/rbac.js";
 import {
   autoLink,
   fetchSnapshot,
@@ -556,8 +557,18 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     const user = await requireUser(req, res);
     if (!user) return;
-    if (user.role !== "OWNER" && user.role !== "COORDINATOR") {
-      return res.status(403).json({ error: "Only the owner or coordinator can use the Directory bridge." });
+    // The whole bridge is `directory.sync`: the same two roles the inline check named, and a
+    // refusal now writes an authz.denied row like every other gated route.
+    if (
+      !(await requirePermission(
+        req,
+        res,
+        user,
+        "directory.sync",
+        "Only the owner or coordinator can use the Directory bridge."
+      ))
+    ) {
+      return;
     }
 
     if (mode === "sync") {

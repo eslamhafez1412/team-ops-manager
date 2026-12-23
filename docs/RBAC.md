@@ -18,7 +18,7 @@ rows:
 | `GET /api/v1/approvals` | the same rule through `taskScopeWhere(actor)` in `api/_lib/task-scope.ts`; a request on a task the caller cannot see is never returned |
 | `GET /api/v1/agents` | every signed-in account sees every agent in an active department, except the rows marked `isPrivate`, which are the owner's (`api/_lib/repositories/agent-repository.ts`) |
 | `GET /api/v1/departments` | the same rule: active departments for every signed-in account, private departments and private agents for the owner (`api/_lib/repositories/department-repository.ts`) |
-| `GET /api/v1/integration/directory` | an inline role check in the handler: `OWNER` or `COORDINATOR`; `mode=reveal` is `OWNER` only (`api/v1/integration/directory.ts`) |
+| `GET /api/v1/integration/directory` | `directory.sync`, `OWNER` or `COORDINATOR`; `mode=reveal` adds its own inline `OWNER` check (`api/v1/integration/directory.ts`) |
 | `GET /api/v1/users` | `users.read`, OWNER |
 | `GET /api/v1/audit` | `audit.read`, OWNER or AUDITOR |
 
@@ -46,9 +46,12 @@ marked private is hidden, and only from accounts that are not the owner.
 | `DELETE /api/v1/tasks` (archive) | `tasks.archive` | OWNER, DEPARTMENT_MANAGER (own department only) |
 | `POST /api/v1/approvals` | `approvals.request` | OWNER, COORDINATOR |
 | `PATCH /api/v1/approvals` (decide) | `approvals.decide` | OWNER |
+| `GET/POST /api/v1/integration/directory` | `directory.sync` | OWNER, COORDINATOR |
 
-`directory.sync` is in the matrix with `OWNER, COORDINATOR`, but nothing reads it
-today: the directory route checks the role inline, as the table above says.
+`directory.sync` covers the whole Directory bridge. `mode=sync` and `mode=preview` are
+`OWNER` or `COORDINATOR`; `mode=reveal` keeps its own inline `OWNER` check on top of the
+permission. The maintenance modes (`migrate`, `verify`, `seed`) never reach the matrix: they
+answer `404` unless `INIT_TOKEN` is set and the request carries it.
 
 ## The four gates, exactly as the plan writes them
 
