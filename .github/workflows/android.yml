@@ -40,20 +40,18 @@ jobs:
         uses: android-actions/setup-android@v3
         with:
           packages: "platforms;android-35 build-tools;35.0.0"
-      # Gradle's caches and the Robolectric jars are the two slow, network-dependent parts
-      # of this job. Robolectric downloads an android-all jar from Maven Central on first
-      # use; when that fetch fails the unit tests fail for a reason that has nothing to do
-      # with the change under review. Caching both keeps a warm run off the network.
-      - name: Cache Gradle and Robolectric artifacts
+      # setup-gradle already caches the Gradle user home, so this cache holds one thing:
+      # the Maven repository Robolectric fills with its android-all jars the first time a
+      # JVM test runs. That download is what failed on #10 and #17, and it fails for a
+      # reason that has nothing to do with the change under review. Narrow on purpose: one
+      # directory, keyed on the version catalog that pins Robolectric.
+      - name: Cache Robolectric artifacts
         uses: actions/cache@v4
         with:
-          path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
-            ~/.m2/repository
-          key: ${{ runner.os }}-gradle-robolectric-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ runner.os }}-robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
           restore-keys: |
-            ${{ runner.os }}-gradle-robolectric-
+            ${{ runner.os }}-robolectric-
       - name: Assemble debug
         working-directory: android
         run: gradle :app:assembleDebug --no-daemon --stacktrace
