@@ -25,11 +25,22 @@ const listParams = [
   { name: "offset", in: "query", schema: { type: "integer", minimum: 0 } }
 ];
 
-function path(summary: string, permission: string, methods: Record<string, unknown>) {
+/**
+ * A documented path. `permission` is null when the route names no permission: the
+ * health check, the auth endpoints, `/me`, and the two list routes whose access is
+ * decided per row in the service rather than by the matrix (`/departments` and the
+ * directory mirror). A per-method gate below still records its own permission.
+ */
+function path(summary: string, permission: string | null, methods: Record<string, unknown>) {
+  const gateFields = permission
+    ? {
+        "x-permission": permission,
+        "x-roles": PERMISSION_MATRIX[permission as keyof typeof PERMISSION_MATRIX] ?? []
+      }
+    : {};
   return {
     summary,
-    "x-permission": permission,
-    "x-roles": PERMISSION_MATRIX[permission as keyof typeof PERMISSION_MATRIX] ?? [],
+    ...gateFields,
     ...methods
   };
 }
@@ -74,10 +85,10 @@ export const spec = {
     }
   },
   paths: {
-    "/api/health": path("Service health", "me.read", {
+    "/api/health": path("Service health", null, {
       get: { summary: "Health", security: [], responses: { "200": { description: "available" } } }
     }),
-    "/api/v1/auth/login": path("Sign in", "me.read", {
+    "/api/v1/auth/login": path("Sign in", null, {
       post: {
         summary: "Email and password in, access + refresh out",
         security: [],
@@ -106,7 +117,7 @@ export const spec = {
         }
       }
     }),
-    "/api/v1/auth/refresh": path("Rotate a session", "me.read", {
+    "/api/v1/auth/refresh": path("Rotate a session", null, {
       post: {
         summary: "Exchange a refresh token for a new pair",
         security: [],
@@ -125,7 +136,7 @@ export const spec = {
         responses: { "200": { description: "rotated" }, "401": { description: "expired, reused or unknown" } }
       }
     }),
-    "/api/v1/auth/logout": path("Revoke a session", "me.read", {
+    "/api/v1/auth/logout": path("Revoke a session", null, {
       post: {
         summary: "Revoke the refresh token",
         security: [],
@@ -144,7 +155,7 @@ export const spec = {
         responses: { "200": { description: "revoked" } }
       }
     }),
-    "/api/v1/auth/change-password": path("Change a password", "me.read", {
+    "/api/v1/auth/change-password": path("Change a password", null, {
       post: {
         summary: "Change the password, revoke every session, return a fresh pair",
         requestBody: {
@@ -169,7 +180,7 @@ export const spec = {
         }
       }
     }),
-    "/api/v1/me": path("The signed-in account", "me.read", {
+    "/api/v1/me": path("The signed-in account", null, {
       get: {
         summary: "Who am I",
         responses: { "200": { description: "user" }, "401": { description: "no session" } }
@@ -214,7 +225,7 @@ export const spec = {
         responses: { "200": { description: "events" }, "403": { description: "not allowed" } }
       }
     }),
-    "/api/v1/departments": path("Departments", "departments.read", {
+    "/api/v1/departments": path("Departments", null, {
       get: { summary: "List departments", responses: { "200": { description: "departments" } } },
       post: gate("departments.create", {
         summary: "Create a department",
@@ -316,7 +327,7 @@ export const spec = {
         }
       }
     }),
-    "/api/v1/integration/directory": path("The office mirror", "directory.read", {
+    "/api/v1/integration/directory": path("The office mirror", null, {
       get: { summary: "Read the office snapshot", responses: { "200": { description: "office" } } },
       post: { summary: "Pull a fresh snapshot", responses: { "200": { description: "synced" } } }
     })

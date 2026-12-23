@@ -1,35 +1,54 @@
-# RBAC — the permission matrix (Phase 1.2)
+# RBAC: the permission matrix
 
-Every API route asks `requirePermission(req, res, user, "<permission>")` from
-`api/_lib/rbac.ts` before it does anything. There is no inline role test left in a
-handler, so the whole matrix is this one table and a new route cannot be added
-without naming a permission.
+`api/_lib/rbac.ts` holds one matrix. A route that needs a permission asks for it by
+name with `requirePermission(req, res, user, "<permission>")`. A refusal answers `403`
+with `{ error, permission }` and writes an `authz.denied` row to the audit log (actor,
+role, permission, method, path). If the audit write itself fails, the refusal still
+stands.
 
-A refused request answers `403` with `{ error, permission }` and writes an
-`authz.denied` row to the audit log (actor, role, permission, method, path). If the
-audit write itself fails the refusal still stands.
+## What the matrix decides, and what it does not
+
+The matrix decides **writes**. Reading is decided per row, by the service that owns the
+rows:
+
+| Route | How read access is decided |
+| --- | --- |
+| `GET /api/v1/me` | the caller. `requireUser` only (`api/v1/me.ts`); it returns the signed-in account |
+| `GET /api/v1/tasks` | `taskService.list` builds a per-row filter from `visibilityFilter(actor)` in `src/core/task-visibility.ts` |
+| `GET /api/v1/approvals` | the same rule through `taskScopeWhere(actor)` in `api/_lib/task-scope.ts`; a request on a task the caller cannot see is never returned |
+| `GET /api/v1/agents` | every signed-in account sees every agent in an active department, except the rows marked `isPrivate`, which are the owner's (`api/_lib/repositories/agent-repository.ts`) |
+| `GET /api/v1/departments` | the same rule: active departments for every signed-in account, private departments and private agents for the owner (`api/_lib/repositories/department-repository.ts`) |
+| `GET /api/v1/integration/directory` | an inline role check in the handler: `OWNER` or `COORDINATOR`; `mode=reveal` is `OWNER` only (`api/v1/integration/directory.ts`) |
+| `GET /api/v1/users` | `users.read`, OWNER |
+| `GET /api/v1/audit` | `audit.read`, OWNER or AUDITOR |
+
+The agents and departments lists are open on purpose. They are the organization's
+directory: a team that cannot see its own departments cannot route work. Only a row
+marked private is hidden, and only from accounts that are not the owner.
+
+> **Before you add a role:** the matrix does not decide reading. A new role sees
+> whatever `src/core/task-visibility.ts` says it sees, plus the whole agents and
+> departments directory. Read `visibilityFilter` and `canViewTask` first. Adding the
+> role to the matrix changes only what it may write.
+
+## The matrix
 
 | Route | Permission | Roles allowed |
 | --- | --- | --- |
-| `GET /api/v1/me` | `me.read` | every role |
 | `GET /api/v1/users` | `users.read` | OWNER |
 | `POST/PATCH/DELETE /api/v1/users` | `users.manage` | OWNER |
 | `GET /api/v1/audit` | `audit.read` | OWNER, AUDITOR |
-| `GET /api/v1/departments` | `departments.read` | every role |
 | `POST /api/v1/departments` | `departments.create` | OWNER |
 | `PATCH /api/v1/departments` | `departments.update` | OWNER, DEPARTMENT_MANAGER (own department only) |
 | `DELETE /api/v1/departments` | `departments.delete` | OWNER |
-| `GET /api/v1/agents` | `agents.read` | every role |
 | `POST/PATCH/DELETE /api/v1/agents` | `agents.manage` | OWNER, MANAGER |
-| `GET /api/v1/tasks` | `tasks.read` | every role (a non-manager only sees their own tasks) |
 | `POST/PATCH /api/v1/tasks` | `tasks.manage` | OWNER, COORDINATOR, DEPARTMENT_MANAGER (own department only) |
 | `DELETE /api/v1/tasks` (archive) | `tasks.archive` | OWNER, DEPARTMENT_MANAGER (own department only) |
-| `GET /api/v1/approvals` | `approvals.read` | every role (scoped to the caller) |
 | `POST /api/v1/approvals` | `approvals.request` | OWNER, COORDINATOR |
 | `PATCH /api/v1/approvals` (decide) | `approvals.decide` | OWNER |
-| `GET /api/v1/integration/directory` | `directory.read` | every role |
-| `POST /api/v1/integration/directory` (sync) | `directory.sync` | OWNER, COORDINATOR |
 
+`directory.sync` is in the matrix with `OWNER, COORDINATOR`, but nothing reads it
+today: the directory route checks the role inline, as the table above says.
 
 ## The four gates, exactly as the plan writes them
 
@@ -48,7 +67,7 @@ Consequence worth knowing: reading `/api/v1/users` and `/api/v1/audit` used to b
 COORDINATOR. The matrix above is the plan's literal wording, so those two reads are now
 OWNER (+AUDITOR for the log) only.
 
-## Model C — assignment, visibility and accountability
+## Model C: assignment, visibility and accountability
 
 A task is assigned to a person, to an agent, or to both. The shape decides who executes
 it, who follows up, and who may see it. The rule is written once as pure functions in
