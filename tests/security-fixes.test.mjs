@@ -13,7 +13,7 @@
 // Both tests create their own accounts, so they never touch the owner the rest of the
 // suite signs in as.
 
-import test from "node:test";
+import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -25,36 +25,62 @@ const TARGET = process.env.API_BASE_URL;
 const DATABASE_URL = process.env.DATABASE_URL;
 const skip = TARGET && DATABASE_URL ? false : "set API_BASE_URL and DATABASE_URL to run";
 
-/**
- * The burst limiter keys on the address of the connection, and every suite in this job
- * signs in from the same one: forty sign-ins per fifteen minutes for all of them
- * together. These two tests need about twenty of their own, so on a loopback deployment
- * they talk to a second loopback address, which the limiter sees as another client.
- * Anywhere else the URL is used exactly as given.
- */
-async function resolveBase(target) {
-  if (!target) return target;
-  let url;
+const repoRoot = new URL("..", import.meta.url).pathname;
+
+function isLoopback(target) {
   try {
-    url = new URL(target);
+    const { hostname } = new URL(target);
+    return hostname === "127.0.0.1" || hostname === "localhost" || hostname === "::1";
   } catch {
-    return target;
+    return false;
   }
-  if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost") return target;
-  const alternate = new URL(target);
-  alternate.hostname = "127.0.0.2";
-  try {
-    const probe = await fetch(`${alternate.origin}/api/health`);
-    if (probe.ok) return alternate.origin;
-  } catch {
-    /* the alternate address is not routable here */
-  }
-  return target;
 }
 
-const BASE = await resolveBase(TARGET);
+/**
+ * The burst limiter allows forty sign-ins per address per fifteen minutes, and it lives
+ * in the process: every suite in the integration job shares the one server's budget, and
+ * these two tests need about twenty sign-ins of their own. On a loopback deployment they
+ * therefore start a second copy of the built server, which keeps its own counters and
+ * talks to the same database. Against any other deployment the URL is used as given.
+ */
+async function startOwnServer() {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const port = 3400 + Math.floor(Math.random() * 500);
+    const child = spawn(process.execPath, ["dist/src/server.js"], {
+      cwd: repoRoot,
+      env: { ...process.env, PORT: String(port), APP_ENV: "test", LOG_LEVEL: "error" },
+      stdio: ["ignore", "pipe", "pipe"]
+    });
+    let output = "";
+    child.stdout.on("data", (chunk) => {
+      output += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      output += chunk;
+    });
+    const base = `http://127.0.0.1:${port}`;
+    for (let wait = 0; wait < 40; wait += 1) {
+      if (child.exitCode !== null) break;
+      try {
+        const probe = await fetch(`${base}/api/health`);
+        if (probe.ok) return { base, child };
+      } catch {
+        /* not listening yet */
+      }
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    child.kill();
+    if (child.exitCode === null) throw new Error(`the second server did not start: ${output}`);
+  }
+  throw new Error("no free port for the second server");
+}
 
-const repoRoot = new URL("..", import.meta.url).pathname;
+const own = skip || !isLoopback(TARGET) ? null : await startOwnServer();
+const BASE = own ? own.base : TARGET;
+
+after(() => {
+  own?.child.kill();
+});
 
 async function call(path, { method = "GET", token, body } = {}) {
   const headers = {};
