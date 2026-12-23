@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../db.js";
-import { lockUntilFor, nextFailedLoginCount } from "../lockout.js";
+import { lockUntilFor, nextFailedLoginCount, isLocked } from "../lockout.js";
 import { raiseAlert } from "../alerts.js";
 
 /**
@@ -131,6 +131,8 @@ export const userRepository = {
       `;
       const state = rows[0];
       if (!state) return null;
+      // Attempts during an active lock must not extend it, or anyone can keep an account locked.
+      if (isLocked(state)) return state;
       const failedLoginCount = nextFailedLoginCount(state);
       const lockedUntil = lockUntilFor(failedLoginCount);
       await tx.user.update({ where: { id }, data: { failedLoginCount, lockedUntil } });
