@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -72,9 +74,17 @@ android {
         compose = true
         buildConfig = true
     }
-    kotlinOptions { jvmTarget = "17" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
     testOptions { unitTests.isIncludeAndroidResources = true }
+}
+
+// Kotlin 2.x wants the compiler options in their own DSL; `kotlinOptions` inside
+// `android {}` is an error from Kotlin 2.5 on. Migrated here, while Kotlin is still
+// 2.0.21, so the Kotlin upgrade in the next batch is a version bump and nothing else.
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+    }
 }
 
 dependencies {
