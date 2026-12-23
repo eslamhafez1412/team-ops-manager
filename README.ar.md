@@ -4,6 +4,7 @@
 
 [![Core checks](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml)
 [![Android CI](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml)
+[![Integration](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/integration.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/integration.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
@@ -139,6 +140,17 @@ sequenceDiagram
 | التدقيق | سجل الأحداث بفلاتر |
 | النماذج | إنشاء مهمة، طلب موافقة، إضافة وكيل، إضافة عضو، تغيير كلمة السر |
 | الدخول | إيميل وكلمة سر، وجلسة بتوكن تحديث |
+
+## المتطلبات
+
+| الأداة | الإصدار | بتستخدم في إيه |
+| --- | --- | --- |
+| Node.js | 22 أو أحدث | الـAPI والاختبارات والبناء (`engines` في `package.json`) |
+| PostgreSQL | 16 | قاعدة البيانات؛ `prisma migrate deploy` بتعمل الـschema |
+| JDK | 17 | بناء تطبيق الأندرويد |
+| Android SDK | platform 35، build-tools 35.0.0 | بناء تطبيق الأندرويد |
+
+Docker بيغطي أول اتنين للتشغيل المحلي: `docker compose up --build` بيجيب PostgreSQL وNode مع بعض.
 
 ## التشغيل بـDocker
 
