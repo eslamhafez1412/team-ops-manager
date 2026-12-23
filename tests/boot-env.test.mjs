@@ -40,9 +40,16 @@ function startServer(env) {
   return { child, output: () => output, port };
 }
 
-function waitForExit(child) {
+function waitForExit(child, ms = 15000) {
   return new Promise((resolve) => {
-    child.on("exit", (code) => resolve(code));
+    const timer = setTimeout(() => {
+      child.kill();
+      resolve("timeout");
+    }, ms);
+    child.on("exit", (code) => {
+      clearTimeout(timer);
+      resolve(code);
+    });
   });
 }
 
@@ -99,6 +106,26 @@ test("a well-known OWNER_PASSWORD stops production and warns elsewhere", () => {
   }
 });
 
+test("either APP_ENV or NODE_ENV saying production makes it production", () => {
+  const short = "k".repeat(MIN_SECRET_LENGTH - 1);
+  assert.deepEqual(
+    variables(
+      checkBootEnv({
+        APP_ENV: "development",
+        NODE_ENV: "production",
+        AUTH_JWT_SECRET: short,
+        OWNER_PASSWORD: "admin"
+      })
+    ),
+    ["fatal:AUTH_JWT_SECRET", "fatal:OWNER_PASSWORD"],
+    "the Docker image sets NODE_ENV=production and leaves APP_ENV alone"
+  );
+  assert.deepEqual(
+    variables(checkBootEnv({ NODE_ENV: "production", AUTH_JWT_SECRET: short, OWNER_PASSWORD: "admin" })),
+    ["fatal:AUTH_JWT_SECRET", "fatal:OWNER_PASSWORD"]
+  );
+});
+
 test("APP_ENV is what decides production, and the environment is read once", () => {
   const short = "k".repeat(MIN_SECRET_LENGTH - 1);
   assert.deepEqual(
@@ -133,6 +160,7 @@ test("the server exits without listening when AUTH_JWT_SECRET is missing", async
     AUTH_JWT_SECRET: secretValue
   });
   const code = await waitForExit(run.child);
+  assert.notEqual(code, "timeout", "the server must refuse rather than keep running");
   assert.notEqual(code, 0, "a refused start must exit non-zero");
   assert.match(run.output(), /AUTH_JWT_SECRET/, "the reason must name the variable");
   assert.doesNotMatch(run.output(), /listening/, "the port must not be opened");
@@ -158,6 +186,6 @@ test("the server starts when both values are acceptable", async () => {
     assert.ok(started, `the server did not start: ${run.output()}`);
     assert.doesNotMatch(run.output(), /Refusing to start/, "nothing may be refused");
   } finally {
-    run.child.kill();
+    if (run.child.exitCode === null) run.child.kill();
   }
 });

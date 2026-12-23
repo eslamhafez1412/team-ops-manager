@@ -13,6 +13,10 @@
  *    account with it, and an account created with no password is one nobody can use.
  *  - `OWNER_PASSWORD` from the list below is fatal in production and a warning elsewhere.
  *
+ * Production is whichever name the deployment sets. The Docker image sets
+ * `NODE_ENV=production` and docker-compose leaves `APP_ENV` at its `development`
+ * default, so reading `APP_ENV` alone would treat a container as a laptop.
+ *
  * A message names the variable and the reason and never the value, so a refused start
  * is safe to paste into a ticket or a log.
  */
@@ -54,16 +58,22 @@ export interface BootEnv {
   AUTH_JWT_SECRET?: string | undefined;
   OWNER_PASSWORD?: string | undefined;
   APP_ENV?: string | undefined;
+  NODE_ENV?: string | undefined;
 }
 
 function trimmed(value: string | undefined): string {
   return (value ?? "").trim();
 }
 
-/** `APP_ENV` is the value this project already uses to tell its environments apart. */
+/**
+ * Production is whichever name the deployment actually sets: the Docker image sets
+ * `NODE_ENV=production`, docker-compose leaves `APP_ENV` at `development`, and Vercel
+ * sets `NODE_ENV=production`. Any one of them saying production counts.
+ */
 export function isProduction(env: BootEnv): boolean {
-  const value = trimmed(env.APP_ENV).toLowerCase();
-  return value === "production" || value === "prod";
+  return [env.APP_ENV, env.NODE_ENV]
+    .map((value) => trimmed(value).toLowerCase())
+    .some((value) => value === "production" || value === "prod");
 }
 
 /**
