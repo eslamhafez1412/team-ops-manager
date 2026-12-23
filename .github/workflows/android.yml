@@ -30,7 +30,7 @@ jobs:
       # Pinned to v5 on purpose: v5 is the last MIT release of this action. v6 moved
       # its caching component to a separate proprietary license, which does not belong
       # in an MIT starter. v5 already runs on Node 24, so no Node 20 runtime warning.
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
       - name: Assemble debug
@@ -72,7 +72,7 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - uses: gradle/actions/setup-gradle@v5
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "8.9"
       # A dispatched run without the signing key used to fail here, in Gradle, and leave the
