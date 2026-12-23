@@ -1,0 +1,48 @@
+name: Prune revoked tokens
+
+# RevokedToken grows by one row per sign-out. The per-request check in api/_lib/auth.ts only
+# refuses a row whose expiresAt is still in the future, so once a token has expired its row
+# is dead weight. Nothing removed it, and the table would grow with sign-outs forever.
+#
+# This deletes those rows once a day. It is deliberately not in the request path: a
+# table-wide delete in front of a user action is housekeeping the person would feel.
+on:
+  schedule:
+    # A few minutes past three in the morning UTC, off the hour so it does not compete
+    # with the runs other projects schedule on the hour.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  prune:
+    name: Delete expired RevokedToken rows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # The production database is not in this repository, so the run says when it has no
+      # target instead of failing red every night. Same shape as the release job in
+      # android.yml, which skips without the signing key.
+      - name: Check the database URL
+        id: target
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -n "$DATABASE_URL" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Nothing was pruned::The DATABASE_URL secret is not set for this repository, so the scheduled delete was skipped."
+          fi
+      - name: Delete expired rows
+        if: steps.target.outputs.present == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: node scripts/prune-revoked-tokens.mjs
