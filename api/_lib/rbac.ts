@@ -6,10 +6,16 @@ import { logger } from "./logger.js";
 /**
  * Phase 1.2: one central place that answers "may this role do this?".
  *
- * Every route asks for a named permission instead of re-testing a role inline, so
- * the whole matrix is readable in one table and a route can never be left ungated
- * by accident. A refusal is written to the audit log (best effort: a failed audit
- * write never turns a 403 into a 500).
+ * Every route that needs a permission asks for one by name instead of re-testing a
+ * role inline, so the matrix is readable in one table. A refusal is written to the
+ * audit log (best effort: a failed audit write never turns a 403 into a 500).
+ *
+ * This table answers "may this role write this?". Reading is decided per row, not
+ * per role: the task list and the approval list are scoped by
+ * `src/core/task-visibility.ts`, `/agents` and `/departments` are the organization
+ * directory for every signed-in account (minus the rows marked private), and `/me`
+ * is the caller. `users.read` and `audit.read` are the two reads that are gated
+ * here. Read docs/RBAC.md before adding a role: the matrix does not decide reads.
  *
  * The four gates below are written exactly as the plan states them:
  *   /api/v1/users        -> owner only
@@ -30,57 +36,37 @@ export const ROLES = [
 export type Role = (typeof ROLES)[number];
 
 export type Permission =
-  | "me.read"
   | "users.read"
   | "users.manage"
   | "audit.read"
-  | "departments.read"
   | "departments.create"
   | "departments.update"
   | "departments.delete"
-  | "agents.read"
   | "agents.manage"
-  | "tasks.read"
   | "tasks.manage"
   | "tasks.archive"
-  | "approvals.read"
   | "approvals.request"
   | "approvals.decide"
-  | "directory.read"
   | "directory.sync";
 
 export const PERMISSION_MATRIX: Readonly<Record<Permission, readonly Role[]>> = Object.freeze({
-  "me.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
   "users.read": ["OWNER"],
   "users.manage": ["OWNER"],
   "audit.read": ["OWNER", "AUDITOR"],
-  "departments.read": [
-    "OWNER",
-    "COORDINATOR",
-    "AGENT",
-    "REVIEWER",
-    "AUDITOR",
-    "DEPARTMENT_MANAGER",
-    "MANAGER"
-  ],
   // Creating and deleting a department changes the shape of the organization, which is
   // the owner's call. A department manager edits the one department they manage, and the
   // route refuses any other id.
   "departments.create": ["OWNER"],
   "departments.delete": ["OWNER"],
   "departments.update": ["OWNER", "DEPARTMENT_MANAGER"],
-  "agents.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
   "agents.manage": ["OWNER", "MANAGER"],
-  "tasks.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
   // DEPARTMENT_MANAGER holds the permission; the task visibility guard in
   // api/_lib/services/task-service.ts narrows it to the manager's own department
   // (404 outside it). Without that guard this entry would open every task.
   "tasks.manage": ["OWNER", "COORDINATOR", "DEPARTMENT_MANAGER"],
   "tasks.archive": ["OWNER", "DEPARTMENT_MANAGER"],
-  "approvals.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
   "approvals.request": ["OWNER", "COORDINATOR"],
   "approvals.decide": ["OWNER"],
-  "directory.read": ["OWNER", "COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"],
   "directory.sync": ["OWNER", "COORDINATOR"]
 });
 
