@@ -2,6 +2,34 @@
 
 Every release lists what changed and why. Versions follow the tags in this repository.
 
+## v1.0.3
+
+Released by Eslam Hafez.
+
+**This release** covers the session-cache refresh with a test against a real Room database, stops a dispatched Android run without a signing key from failing CI, runs Android CI on every pull request to `main` (PRs #7 and #8), and adds the repository's community files: `CONTRIBUTING.md`, `SECURITY.md`, `README.ar.md`, the issue forms and the pull request template.
+
+### Tests
+
+- **A refresh that finishes after sign-out is now covered by a test.** `SessionCacheTest`
+  drives the repository against a real Room database: the cache holds the signed-in
+  account's tasks, a refresh captures its session, the user signs out, and the late result
+  is handed to `cacheTasks`. Nothing is written. The test fails if the `stillCurrent` check
+  in `cacheTasks` is removed, which is what the guard-only test could not catch. This
+  closes the gap left open in issue #2 after v1.0.2; the fix itself shipped in that
+  release.
+
+### CI
+
+- **A dispatched Android run without a signing key no longer fails.** The release build
+  steps are skipped and the run reports that no APK was built, instead of stopping inside
+  Gradle and leaving the workflow red. The Gradle release guard is unchanged: any path that
+  tries to build a release without a key still stops.
+- **Android CI runs on pull requests to `main`.** The workflow used to start only on a
+  push to `main`, so a pull request could change the Android app without its debug build
+  or its JVM tests running. Every pull request to `main` now runs both, with no path
+  filter. The release job is unchanged and still runs only on a manual dispatch with the
+  signing key present, so a pull request never reads a secret.
+
 ## v1.0.2
 
 Released by Eslam Hafez.
