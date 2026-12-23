@@ -9,6 +9,13 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    # A major upgrade here has always meant a migration, not a version bump: Prisma 7 moves
+    # the connection URL out of the schema, ESLint 10 needs ESLint 10 itself, and the
+    # @vercel/node majors have skipped dozens of versions. Majors are tracked in the backlog
+    # issue and taken one at a time with the release notes open.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # The Android app.
   - package-ecosystem: gradle
@@ -19,6 +26,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # The base image in the Dockerfile.
   - package-ecosystem: docker
@@ -26,6 +36,13 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 3
+    groups:
+      image:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   # The actions the workflows pin.
   - package-ecosystem: github-actions
@@ -36,3 +53,8 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+    # gradle/actions v6 moved its caching component to a separate proprietary licence, so
+    # moving past v5 is a licensing decision before it is a version decision.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
