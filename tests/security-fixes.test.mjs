@@ -21,9 +21,38 @@ import { Client } from "pg";
 import { hashPassword } from "../dist/api/_lib/password.js";
 import { LOCK_MINUTES, MAX_FAILED_ATTEMPTS } from "../dist/api/_lib/lockout.js";
 
-const BASE = process.env.API_BASE_URL;
+const TARGET = process.env.API_BASE_URL;
 const DATABASE_URL = process.env.DATABASE_URL;
-const skip = BASE && DATABASE_URL ? false : "set API_BASE_URL and DATABASE_URL to run";
+const skip = TARGET && DATABASE_URL ? false : "set API_BASE_URL and DATABASE_URL to run";
+
+/**
+ * The burst limiter keys on the address of the connection, and every suite in this job
+ * signs in from the same one: forty sign-ins per fifteen minutes for all of them
+ * together. These two tests need about twenty of their own, so on a loopback deployment
+ * they talk to a second loopback address, which the limiter sees as another client.
+ * Anywhere else the URL is used exactly as given.
+ */
+async function resolveBase(target) {
+  if (!target) return target;
+  let url;
+  try {
+    url = new URL(target);
+  } catch {
+    return target;
+  }
+  if (url.hostname !== "127.0.0.1" && url.hostname !== "localhost") return target;
+  const alternate = new URL(target);
+  alternate.hostname = "127.0.0.2";
+  try {
+    const probe = await fetch(`${alternate.origin}/api/health`);
+    if (probe.ok) return alternate.origin;
+  } catch {
+    /* the alternate address is not routable here */
+  }
+  return target;
+}
+
+const BASE = await resolveBase(TARGET);
 
 const repoRoot = new URL("..", import.meta.url).pathname;
 
