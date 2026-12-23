@@ -170,9 +170,9 @@ test("a signed-out access token stops working, and signing out always answers 20
   }
 });
 
-test("a token without a jti is accepted until the cutoff and refused after it", { skip }, async () => {
-  const email = `cutoff-${Date.now()}@example.com`;
-  const password = "Cutoff-test-pass1";
+test("a token without a jti is always refused", { skip }, async () => {
+  const email = `no-jti-${Date.now()}@example.com`;
+  const password = "No-jti-test-pass1";
   const db = new Client({ connectionString: DATABASE_URL });
   await db.connect();
 
@@ -180,21 +180,16 @@ test("a token without a jti is accepted until the cutoff and refused after it", 
     await db.query(
       `INSERT INTO "User" (id, "displayName", email, "authSubject", "passwordHash", role, active, "createdAt", "updatedAt")
        VALUES ($1, $2, $3, $4, $5, 'AGENT', true, now(), now())`,
-      [randomUUID(), "Cutoff test", email, `test:${randomUUID()}`, await hashPassword(password)]
+      [randomUUID(), "No jti test", email, `test:${randomUUID()}`, await hashPassword(password)]
     );
     const subject = await db.query('SELECT "authSubject" FROM "User" WHERE email = $1', [email]);
     const legacy = tokenWithoutJti(subject.rows[0].authSubject, process.env.AUTH_JWT_SECRET);
 
-    // A cutoff that has not arrived: the token predates the claim and is still accepted.
-    const before = await startServer({ AUTH_LEGACY_TOKEN_CUTOFF: "2099-01-01T00:00:00Z" });
-    const accepted = await call("/api/v1/me", { token: legacy, base: before });
-    assert.equal(accepted.status, 200, "before the cutoff, a token without a jti is accepted");
-
-    // A cutoff that has passed: the same token is refused, so a future token issued
-    // without a jti cannot bypass the denylist.
-    const afterCutoff = await startServer({ AUTH_LEGACY_TOKEN_CUTOFF: "2020-01-01T00:00:00Z" });
-    const refused = await call("/api/v1/me", { token: legacy, base: afterCutoff });
-    assert.equal(refused.status, 401, "after the cutoff, a token without a jti is refused");
+    // There is no window and no environment variable that makes this token usable: a
+    // token the denylist cannot name is refused on the spot.
+    const server = await startServer();
+    const refused = await call("/api/v1/me", { token: legacy, base: server });
+    assert.equal(refused.status, 401, "a token without a jti is refused");
   } finally {
     const found = await db.query('SELECT id FROM "User" WHERE email = $1', [email]);
     for (const row of found.rows) {

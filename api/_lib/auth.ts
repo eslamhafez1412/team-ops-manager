@@ -2,26 +2,6 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { prisma } from "./db.js";
 import { verifyToken } from "./tokens.js";
 
-/**
- * Tokens issued before this date lack `jti` and are accepted without a denylist check.
- * Chosen as deploy day end; a delayed deployment means stricter (immediate rejection).
- * After it, a token without a jti is refused, so a future bug that forgets to issue one
- * cannot slip past the denylist.
- *
- * `AUTH_LEGACY_TOKEN_CUTOFF` (an ISO date) overrides it, which is how the tests exercise
- * both sides of the line without waiting for a date.
- */
-const DEFAULT_LEGACY_TOKEN_CUTOFF = Date.parse("2026-12-23T23:00:00Z");
-
-export function legacyTokenCutoff(): number {
-  const raw = (process.env.AUTH_LEGACY_TOKEN_CUTOFF ?? "").trim();
-  if (raw) {
-    const parsed = Date.parse(raw);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return DEFAULT_LEGACY_TOKEN_CUTOFF;
-}
-
 export interface AuthenticatedUser {
   id: string;
   displayName: string;
@@ -84,22 +64,22 @@ export async function requireUser(
 
   // A token signed out before it expired is refused here. The list is in the database,
   // not in memory: serverless instances share no memory (see the note in rate-limit.ts).
-  // A token without a jti predates the claim. Those are accepted only until the window
-  // below closes — thirty minutes after the release that started issuing jti, which is
-  // as long as any of them could still be valid — and refused after it.
-  if (!payload.jti && Date.now() > legacyTokenCutoff()) {
+  //
+  // A token without a jti cannot be checked against that list, and every token issued
+  // since sign-out started retiring them carries one. So the claim is required: a token
+  // without it is refused outright, with no date window to wait for. That way a future
+  // bug that forgets to issue a jti cannot produce tokens the denylist cannot reach.
+  if (!payload.jti) {
     res.status(401).json({ error: "Invalid or expired access token." });
     return null;
   }
-  if (payload.jti) {
-    const revoked = await prisma.revokedToken.findUnique({
-      where: { jti: payload.jti },
-      select: { expiresAt: true }
-    });
-    if (revoked && revoked.expiresAt.getTime() > Date.now()) {
-      res.status(401).json({ error: "Invalid or expired access token." });
-      return null;
-    }
+  const revoked = await prisma.revokedToken.findUnique({
+    where: { jti: payload.jti },
+    select: { expiresAt: true }
+  });
+  if (revoked && revoked.expiresAt.getTime() > Date.now()) {
+    res.status(401).json({ error: "Invalid or expired access token." });
+    return null;
   }
 
   const { tokenVersion: _tokenVersion, ...authenticated } = user;
