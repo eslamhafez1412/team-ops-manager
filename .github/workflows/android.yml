@@ -78,6 +78,14 @@ jobs:
         # Robolectric resolves its android-all jar through Maven; pointing it at the same
         # repository the cache fills keeps a warm run off the network entirely.
         run: ./gradlew :app:testDebugUnitTest --no-daemon --stacktrace -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 -Drobolectric.dependency.repo.id=central
+      # The debug build compiles the debug source set only. This task compiles the release
+      # one as well, so a release-only compile error fails here instead of on a dispatched
+      # run that needs the signing key. It compiles: it does not assemble or package, so the
+      # signing guard in app/build.gradle.kts (assembleRelease / bundleRelease /
+      # packageRelease) is not reached and no key is needed.
+      - name: Compile the release source set
+        working-directory: android
+        run: ./gradlew :app:compileReleaseKotlin --no-daemon --stacktrace
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v7
