@@ -1,6 +1,7 @@
 # Contributing
 
-Small project, few rules.
+Small project, few rules. By taking part you agree to the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 1. **No secrets.** Keys, tokens, passwords and database URLs come from environment
    variables only. `.env*` is ignored except `.env.example`.
@@ -39,3 +40,10 @@ purpose: `v6` moved its caching component to a separate proprietary licence, whi
 not belong in an MIT project. Moving past `v5` is a licensing decision, not a version bump.
 
 Open an issue for anything larger than a typo so the design lands before the code.
+
+## Reporting a problem
+
+Something here broke the [Code of Conduct](CODE_OF_CONDUCT.md)? Report it through the
+[Code of Conduct report form](https://forms.gle/DTkj8p9kXf3x2UVz9). Reports go to the solo maintainer and to nobody else,
+are read confidentially, and never show up in a public issue or pull request. No contact
+address is published in this repository; the form is the only channel.

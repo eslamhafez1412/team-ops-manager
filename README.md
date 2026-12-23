@@ -4,6 +4,7 @@
 
 [![Core checks](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/core-checks.yml)
 [![Android CI](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/android.yml)
+[![Integration](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/integration.yml/badge.svg)](https://github.com/eslamhafez1412/team-ops-manager/actions/workflows/integration.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%3E%3D22-brightgreen.svg)](package.json)
 
@@ -146,6 +147,18 @@ out if a change matters.
 | Audit | The audit log with filters |
 | Forms | Create task, request approval, add agent, add member, change password |
 | Login | Email + password, refresh-token session |
+
+## Requirements
+
+| Tool | Version | Needed for |
+| --- | --- | --- |
+| Node.js | 22 or newer | the API, the tests and the build (`engines` in `package.json`) |
+| PostgreSQL | 16 | the database; `prisma migrate deploy` creates the schema |
+| JDK | 17 | building the Android app |
+| Android SDK | platform 35, build-tools 35.0.0 | building the Android app |
+
+Docker replaces the first two for a local run: `docker compose up --build` brings its own
+PostgreSQL and Node.
 
 ## Run it with Docker
 
@@ -295,4 +308,5 @@ half-working. These are the messages you are most likely to meet.
 
 ## License
 
-MIT — see [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md).
+MIT — see [LICENSE](LICENSE). Contributions: [CONTRIBUTING.md](CONTRIBUTING.md), under the
+[Code of Conduct](CODE_OF_CONDUCT.md).
