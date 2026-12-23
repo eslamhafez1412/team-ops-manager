@@ -33,6 +33,27 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.9"
+      # The runner image already carries an Android SDK, but its contents move with the
+      # image. Pinning the platform and build-tools here means a run fails loudly on a
+      # missing package instead of quietly building against whatever the image shipped.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+      # Gradle's caches and the Robolectric jars are the two slow, network-dependent parts
+      # of this job. Robolectric downloads an android-all jar from Maven Central on first
+      # use; when that fetch fails the unit tests fail for a reason that has nothing to do
+      # with the change under review. Caching both keeps a warm run off the network.
+      - name: Cache Gradle and Robolectric artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.m2/repository
+          key: ${{ runner.os }}-gradle-robolectric-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-robolectric-
       - name: Assemble debug
         working-directory: android
         run: gradle :app:assembleDebug --no-daemon --stacktrace
@@ -47,7 +68,9 @@ jobs:
       # screens into bitmaps, so a review needs no phone.
       - name: Unit tests (JVM, real launch path)
         working-directory: android
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+        # Robolectric resolves its android-all jar through Maven; pointing it at the same
+        # repository the cache fills keeps a warm run off the network entirely.
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 -Drobolectric.dependency.repo.id=central
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v7
