@@ -69,19 +69,39 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.9"
+      # A dispatched run without the signing key used to fail here, in Gradle, and leave the
+      # whole workflow red. Nothing was published, so the run says that instead of failing:
+      # the build steps are skipped and a notice states that no APK was produced. The Gradle
+      # guard stays as it is, so a release build started by any other path still stops.
+      - name: Check for the signing key
+        id: signing
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No release APK was built::ANDROID_KEYSTORE_BASE64 is not set for this repository, so the signed release build was skipped. The Gradle release task still refuses to build without a key."
+          fi
       - name: Materialize signing key
-        if: env.ANDROID_KEYSTORE_BASE64 != ''
+        if: steps.signing.outputs.present == 'true'
         run: |
           mkdir -p "$RUNNER_TEMP/keys"
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keys/release.jks"
           echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/keys/release.jks" >> "$GITHUB_ENV"
       - name: Assemble release
+        if: steps.signing.outputs.present == 'true'
         working-directory: android
         run: gradle :app:assembleRelease --no-daemon --stacktrace
       - name: Upload release APK
+        if: steps.signing.outputs.present == 'true'
         uses: actions/upload-artifact@v7
         with:
           name: team-ops-release-apk
           path: android/app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 5
+      - name: No release APK this run
+        if: steps.signing.outputs.present != 'true'
+        run: |
+          echo "### No release APK was built" >> "$GITHUB_STEP_SUMMARY"
+          echo "The signing key is not configured for this repository, so the release build was skipped. The Gradle release task still stops without a key." >> "$GITHUB_STEP_SUMMARY"
