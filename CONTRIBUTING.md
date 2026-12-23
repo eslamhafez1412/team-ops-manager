@@ -44,6 +44,6 @@ Open an issue for anything larger than a typo so the design lands before the cod
 ## Reporting a problem
 
 Something here broke the [Code of Conduct](CODE_OF_CONDUCT.md)? Report it through the
-[Code of Conduct report form](https://forms.gle/dxsBj2M3qN77kjz56). Reports go to the solo maintainer and to nobody else,
+[Code of Conduct report form](https://forms.gle/DTkj8p9kXf3x2UVz9). Reports go to the solo maintainer and to nobody else,
 are read confidentially, and never show up in a public issue or pull request. No email address
 is needed, and none is published in this repository.
