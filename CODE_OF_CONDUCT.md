@@ -36,7 +36,14 @@ This Code of Conduct applies within all community spaces, and also applies when 
 
 ## Enforcement
 
-Instances of abusive, harassing, or otherwise unacceptable behavior may be reported to the community leaders responsible for enforcement at [372301731+eslamhafez1412@users.noreply.github.com](mailto:372301731+eslamhafez1412@users.noreply.github.com). All complaints will be reviewed and investigated promptly and fairly.
+Instances of abusive, harassing, or otherwise unacceptable behavior may be reported through the
+[Code of Conduct report form](https://forms.gle/3Wy64UPzi9VV2xyj8). The form asks for a description of what happened, when it
+happened, who was involved, and a way to reach you if you want a reply; only the description is
+required, so a report can be sent without an email address.
+
+This project has a single maintainer. Reports go to that maintainer and to nobody else, are read
+confidentially, and are never discussed in a public issue, pull request or comment. No personal
+email address is published anywhere in this repository; the form is the only reporting channel.
 
 All community leaders are obligated to respect the privacy and security of the reporter of any incident.
 
@@ -128,8 +135,13 @@ For answers to common questions about this code of conduct, see the FAQ at https
 
 ### التنفيذ
 
-تُبلَّغ حالات السلوك المسيء أو التحرشي أو غير المقبول إلى القائمين على المجتمع المسؤولين عن
-التنفيذ على `372301731+eslamhafez1412@users.noreply.github.com`. وستُراجَع كل الشكاوى وتُحقَّق بسرعة وإنصاف.
+تُبلَّغ حالات السلوك المسيء أو التحرشي أو غير المقبول من خلال
+[نموذج الإبلاغ عن مدونة السلوك](https://forms.gle/3Wy64UPzi9VV2xyj8). النموذج بيسأل عن وصف اللي حصل، ووقته، والأطراف
+المعنية، ووسيلة تواصل لو عايز رد؛ الوصف هو الحقل المطلوب الوحيد، فتقدر تبلّغ من غير إيميل.
+
+المشروع له مشرف واحد (solo maintainer). البلاغات بتوصل للمشرف ده وبس، وبتتُقرأ بسرية،
+وعمرها ما بتتناقش في issue أو pull request أو تعليق علني. مفيش أي إيميل شخصي منشور في
+المستودع؛ النموذج هو قناة الإبلاغ الوحيدة.
 
 ويلتزم القائمون على المجتمع باحترام خصوصية وأمان من يبلّغ عن أي حادث.
 

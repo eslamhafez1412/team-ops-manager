@@ -40,3 +40,10 @@ purpose: `v6` moved its caching component to a separate proprietary licence, whi
 not belong in an MIT project. Moving past `v5` is a licensing decision, not a version bump.
 
 Open an issue for anything larger than a typo so the design lands before the code.
+
+## Reporting a problem
+
+Something here broke the [Code of Conduct](CODE_OF_CONDUCT.md)? Report it through the
+[Code of Conduct report form](https://forms.gle/3Wy64UPzi9VV2xyj8). Reports go to the solo maintainer and to nobody else,
+are read confidentially, and never show up in a public issue or pull request. No email address
+is needed, and none is published in this repository.
