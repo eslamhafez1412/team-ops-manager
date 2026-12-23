@@ -9,6 +9,10 @@
     {
       "source": "/app-update.json",
       "destination": "/api/update-manifest"
+    },
+    {
+      "source": "/api/openapi.json",
+      "destination": "/api/openapi"
     }
   ],
   "headers": [
