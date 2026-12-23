@@ -22,6 +22,11 @@ Released by Eslam Hafez.
   steps are skipped and the run reports that no APK was built, instead of stopping inside
   Gradle and leaving the workflow red. The Gradle release guard is unchanged: any path that
   tries to build a release without a key still stops.
+- **Android CI runs on pull requests to `main`.** The workflow used to start only on a
+  push to `main`, so a pull request could change the Android app without its debug build
+  or its JVM tests running. Every pull request to `main` now runs both, with no path
+  filter. The release job is unchanged and still runs only on a manual dispatch with the
+  signing key present, so a pull request never reads a secret.
 
 ## v1.0.2
 
