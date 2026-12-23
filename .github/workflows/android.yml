@@ -33,6 +33,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: "8.9"
+      # The runner image already carries an Android SDK, but its contents move with the
+      # image. Pinning the platform and build-tools here means a run fails loudly on a
+      # missing package instead of quietly building against whatever the image shipped.
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-35 build-tools;35.0.0"
+      # setup-gradle already caches the Gradle user home, so this cache holds one thing:
+      # the Maven repository Robolectric fills with its android-all jars the first time a
+      # JVM test runs. That download is what failed on #10 and #17, and it fails for a
+      # reason that has nothing to do with the change under review. Narrow on purpose: one
+      # directory, keyed on the version catalog that pins Robolectric.
+      - name: Cache Robolectric artifacts
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: ${{ runner.os }}-robolectric-${{ hashFiles('android/gradle/libs.versions.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-robolectric-
       - name: Assemble debug
         working-directory: android
         run: gradle :app:assembleDebug --no-daemon --stacktrace
@@ -47,7 +66,9 @@ jobs:
       # screens into bitmaps, so a review needs no phone.
       - name: Unit tests (JVM, real launch path)
         working-directory: android
-        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
+        # Robolectric resolves its android-all jar through Maven; pointing it at the same
+        # repository the cache fills keeps a warm run off the network entirely.
+        run: gradle :app:testDebugUnitTest --no-daemon --stacktrace -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2 -Drobolectric.dependency.repo.id=central
       - name: Upload screenshots
         if: always()
         uses: actions/upload-artifact@v7
