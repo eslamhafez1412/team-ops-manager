@@ -104,6 +104,12 @@ Four layers: a client that never touches the database, an HTTP layer that only k
 - **Every rule the client shows is a copy of a server rule, and the copies are not all exact.** The transition graph is exact. The completion pre-check is looser: any loaded `APPROVED` approval counts, and the owner-only rule is not checked. The role gates disagree with the matrix in both directions: the agent and member buttons go to `OWNER` and `COORDINATOR`, while the server lets `OWNER` and `MANAGER` manage agents and only `OWNER` manage accounts, and the new-task button is hidden from `DEPARTMENT_MANAGER`, which the matrix allows. None of these copies changes server state; only the server's handler does.
 - **The web is login, read, and change password.** `public/index.html` makes exactly three POSTs, `/api/v1/auth/login`, `/api/v1/auth/change-password` and `/api/v1/auth/logout`, and reads tasks, approvals, agents, departments and the current user with GETs. Those three are its only writes, and none of them creates, edits or deletes a task, agent or department.
 
+**Guarantees**
+
+- Every task and approval update carries a `version`; a writer that read an older one gets a `409` instead of silently overwriting the newer row ([docs/DATABASE.md](docs/DATABASE.md)).
+- Every change to an account, an agent, a department, a task or an approval writes an audit row with `actor`, `action`, `entity`, `before`/`after` details and the time, and a refused request writes one too.
+- The directory mirror is opt-in and read-only: it stays off until `DIRECTORY_BASE_URL` and its restricted role are set, and that role is denied every manager table ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)).
+
 ### The request path
 
 ```mermaid
