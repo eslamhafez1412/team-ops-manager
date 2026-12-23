@@ -37,7 +37,7 @@ This Code of Conduct applies within all community spaces, and also applies when 
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be reported through the
-[Code of Conduct report form](https://forms.gle/3Wy64UPzi9VV2xyj8). The form asks for a description of what happened, when it
+[Code of Conduct report form](https://forms.gle/dxsBj2M3qN77kjz56). The form asks for a description of what happened, when it
 happened, who was involved, and a way to reach you if you want a reply; only the description is
 required, so a report can be sent without an email address.
 
@@ -136,7 +136,7 @@ For answers to common questions about this code of conduct, see the FAQ at https
 ### التنفيذ
 
 تُبلَّغ حالات السلوك المسيء أو التحرشي أو غير المقبول من خلال
-[نموذج الإبلاغ عن مدونة السلوك](https://forms.gle/3Wy64UPzi9VV2xyj8). النموذج بيسأل عن وصف اللي حصل، ووقته، والأطراف
+[نموذج الإبلاغ عن مدونة السلوك](https://forms.gle/dxsBj2M3qN77kjz56). النموذج بيسأل عن وصف اللي حصل، ووقته، والأطراف
 المعنية، ووسيلة تواصل لو عايز رد؛ الوصف هو الحقل المطلوب الوحيد، فتقدر تبلّغ من غير إيميل.
 
 المشروع له مشرف واحد (solo maintainer). البلاغات بتوصل للمشرف ده وبس، وبتتُقرأ بسرية،
