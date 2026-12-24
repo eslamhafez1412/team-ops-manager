@@ -4,6 +4,23 @@ Every release lists what changed and why. Versions follow the tags in this repos
 
 ## Unreleased
 
+### Added
+
+- **The web page can now do what the API does, not only read it.** `public/index.html` gained
+  the task editor (create, edit, move the status along the same transition graph, assign an
+  agent or a person, archive), the approval flow (request, decide with a note), agent and
+  department editing, and, for the owner, accounts plus the audit log. Every control is
+  gated by the same permission matrix the routes use, and every write carries the row
+  `version`, so a stale screen is refused with `409` instead of overwriting a newer row.
+  The page stays one static file with no build step and no new serverless function.
+
+### Changed
+
+- **The tab strip fits a phone again.** A global `button{width:100%}` rule also applied to
+  the tab buttons, so each tab was as wide as the whole strip and only the first was visible
+  at 390px. `.tab` now sets `width:auto`.
+
+
 Five findings from a security review, with behavioural tests for the first two. Nothing is
 released: this waits for the owner's approval, `main` is unchanged, and there is no tag.
 

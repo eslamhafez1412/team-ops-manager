@@ -12,20 +12,25 @@
   .wrap{max-width:760px;margin:0 auto;padding:20px 16px 64px}
   h1{font-size:20px;margin:0 0 4px}
   h2{font-size:16px;margin:24px 0 10px;color:var(--muted);font-weight:600}
+  h3{font-size:14px;margin:0 0 8px;color:var(--text);font-weight:600}
   .sub{color:var(--muted);font-size:13px;margin:0 0 20px}
   .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:12px}
   label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
-  input{width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:#0e1728;color:var(--text);font-size:16px}
-  input:focus{outline:2px solid var(--accent);outline-offset:1px}
-  button{width:100%;padding:14px;border-radius:11px;border:0;background:var(--accent);color:#fff;font-size:16px;font-weight:600;margin-top:16px}
+  input,select,textarea{width:100%;padding:13px 14px;border-radius:11px;border:1px solid var(--line);background:#0e1728;color:var(--text);font-size:16px;font-family:inherit}
+  textarea{min-height:84px;resize:vertical;line-height:1.5}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px}
+  button{width:100%;padding:14px;border-radius:11px;border:0;background:var(--accent);color:#fff;font-size:16px;font-weight:600;margin-top:16px;cursor:pointer;font-family:inherit}
   button:disabled{opacity:.6}
   button.ghost{background:transparent;border:1px solid var(--line);color:var(--text);font-weight:500}
+  .btn{width:auto;margin:0;padding:9px 14px;font-size:14px;border-radius:10px}
+  .btn.small{padding:6px 10px;font-size:12.5px;border-radius:9px}
+  .btn.danger{background:#7f1d1d;border:1px solid #991b1b}
   .err{color:#fecaca;background:#3f1d1d;border:1px solid #7f1d1d;padding:10px 12px;border-radius:10px;font-size:14px;margin-top:14px;display:none}
   .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
   .pill{font-size:12px;padding:3px 9px;border-radius:999px;background:#1e293b;color:var(--muted);white-space:nowrap}
   .pill.ok{background:#14321f;color:#86efac}.pill.warn{background:#3a2c10;color:#fcd34d}.pill.bad{background:#3a1717;color:#fca5a5}
   .tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 12px;-webkit-overflow-scrolling:touch}
-  .tab{flex:0 0 auto;width:auto;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:#0e1728;color:var(--muted);font-size:14px}
+  .tab{flex:0 0 auto;width:auto;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:#0e1728;color:var(--muted);font-size:14px;margin:0;font-weight:500}
   .tab.on{background:var(--accent);border-color:var(--accent);color:#fff}
   .item{padding:12px 0;border-bottom:1px solid var(--line)}
   .item:last-child{border-bottom:0}
@@ -35,6 +40,21 @@
   .hidden{display:none!important}
   .foot{margin-top:26px;text-align:center;color:#64748b;font-size:12px}
   a{color:var(--accent)}
+  .toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .form-card{border:1px dashed var(--line);border-radius:12px;padding:12px;margin:6px 0 14px}
+  .field{margin-bottom:6px}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .check{display:flex;align-items:center;gap:8px;margin:10px 0 0}
+  .check input{width:auto;margin:0}
+  .check label{margin:0;font-size:13.5px;color:var(--text)}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:16px;max-width:340px;padding:11px 14px;border-radius:12px;font-size:13.5px;display:none;z-index:9;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+  .toast.ok{background:#14321f;color:#86efac;border:1px solid #166534;display:block}
+  .toast.bad{background:#3f1d1d;color:#fecaca;border:1px solid #7f1d1d;display:block}
+  .divider{height:1px;background:var(--line);margin:18px 0}
+  @media (max-width:430px){
+    .tabs{gap:6px}
+    .tab{padding:8px 7px;font-size:12.5px}
+  }
 </style>
 </head>
 <body>
@@ -69,6 +89,7 @@
       <button class="tab" data-tab="approvals">الموافقات <span id="badge"></span></button>
       <button class="tab" data-tab="agents">الوكلاء</button>
       <button class="tab" data-tab="departments">الأقسام</button>
+      <button class="tab hidden" data-tab="admin" id="tab-admin">الإدارة</button>
       <button class="tab" data-tab="account">حسابي</button>
     </div>
 
@@ -76,6 +97,7 @@
     <div id="panel-approvals" class="card hidden"><div class="empty">…</div></div>
     <div id="panel-agents" class="card hidden"><div class="empty">…</div></div>
     <div id="panel-departments" class="card hidden"><div class="empty">…</div></div>
+    <div id="panel-admin" class="card hidden"><div class="empty">…</div></div>
     <div id="panel-account" class="card hidden">
       <h2 style="margin-top:0">تغيير كلمة السر</h2>
       <form id="pw-form">
@@ -88,162 +110,738 @@
       </form>
     </div>
   </section>
+  <div id="toast" class="toast"></div>
 </div>
 
 <script>
 (function () {
   var KEY = "team-ops-manager-token";
-  var state = { token: localStorage.getItem(KEY), user: null, tab: "tasks" };
+  var state = {
+    token: localStorage.getItem(KEY),
+    user: null,
+    tab: "tasks",
+    tasks: [],
+    approvals: [],
+    pending: 0,
+    agents: [],
+    departments: [],
+    users: [],
+    audit: []
+  };
 
   function $(id) { return document.getElementById(id); }
   function show(el, on) { el.classList.toggle("hidden", !on); }
-  function fail(el, message) { el.textContent = message; el.style.display = "block"; }
   function clear(el) { el.textContent = ""; el.style.display = "none"; }
+  function fail(el, message) { el.textContent = message; el.style.display = "block"; }
+
+  function mk(tag, props, kids) {
+    var node = document.createElement(tag);
+    props = props || {};
+    Object.keys(props).forEach(function (key) {
+      var value = props[key];
+      if (key === "class") node.className = value;
+      else if (key === "text") node.textContent = value;
+      else if (key.slice(0, 2) === "on") node.addEventListener(key.slice(2), value);
+      else if (key === "checked" || key === "disabled" || key === "selected") node[key] = value;
+      else if (key === "value") node.value = value;
+      else node.setAttribute(key, value);
+    });
+    (kids || []).forEach(function (kid) { if (kid) node.appendChild(kid); });
+    return node;
+  }
+
+  function fld(labelText, control) {
+    return mk("div", { class: "field" }, [mk("label", { text: labelText }), control]);
+  }
+
+  function toast(message, ok) {
+    var el = $("toast");
+    el.textContent = message;
+    el.className = "toast " + (ok ? "ok" : "bad");
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(function () { el.className = "toast"; el.textContent = ""; }, 4500);
+  }
+
+  function lines(value) {
+    return String(value || "").split("\n").map(function (part) { return part.trim(); }).filter(function (part) { return part.length > 0; });
+  }
+
+  function day(iso) { return iso ? String(iso).slice(0, 10) : ""; }
+
+  function localInput(iso) {
+    if (!iso) return "";
+    var date = new Date(iso);
+    var pad = function (n) { return String(n).padStart(2, "0"); };
+    return date.getFullYear() + "-" + pad(date.getMonth() + 1) + "-" + pad(date.getDate()) + "T" + pad(date.getHours()) + ":" + pad(date.getMinutes());
+  }
 
   function api(path, options) {
     options = options || {};
     var headers = { "content-type": "application/json" };
     if (state.token) headers.authorization = "Bearer " + state.token;
     if (options.headers) {
-      for (var name in options.headers) {
-        if (Object.prototype.hasOwnProperty.call(options.headers, name)) headers[name] = options.headers[name];
-      }
+      Object.keys(options.headers).forEach(function (name) { headers[name] = options.headers[name]; });
     }
     return fetch(path, {
       method: options.method || "GET",
       headers: headers,
-      body: options.body ? JSON.stringify(options.body) : undefined
+      body: options.body === undefined ? undefined : JSON.stringify(options.body)
     }).then(function (response) {
       return response.json().catch(function () { return {}; }).then(function (body) {
         if (response.status === 401 && path !== "/api/v1/auth/login") { signOut(); throw new Error("انتهت الجلسة، سجّل الدخول تاني."); }
-        if (!response.ok) throw new Error(body.error || ("HTTP " + response.status));
+        if (!response.ok) throw new Error(body.error || body.message || ("HTTP " + response.status));
         return body;
       });
     });
   }
 
-  var signingOut = false;
+  var STATUS = { NEW: "جديدة", IN_PROGRESS: "جارية", REVIEW: "مراجعة", COMPLETED: "خلصت", BLOCKED: "متعطلة" };
+  var TONE = { NEW: "warn", IN_PROGRESS: "warn", REVIEW: "warn", COMPLETED: "ok", BLOCKED: "bad" };
+  var NEXT = { NEW: ["IN_PROGRESS", "BLOCKED"], IN_PROGRESS: ["REVIEW", "BLOCKED"], REVIEW: ["COMPLETED", "IN_PROGRESS", "BLOCKED"], COMPLETED: [], BLOCKED: ["NEW", "IN_PROGRESS"] };
+  var PRIORITY = { LOW: "منخفضة", NORMAL: "عادية", HIGH: "عالية", URGENT: "عاجلة" };
+  var AGENT_STATUS = { PLANNED: "مخطط", CONNECTED: "متصل", DISCONNECTED: "منقطع", DISABLED: "موقوف" };
+  var APPROVAL_STATUS = { PENDING: "منتظرة", APPROVED: "مقبولة", REJECTED: "مرفوضة" };
+  var ROLES = ["COORDINATOR", "AGENT", "REVIEWER", "AUDITOR", "DEPARTMENT_MANAGER", "MANAGER"];
+  var ROLE_AR = { OWNER: "مالك", COORDINATOR: "منسق", AGENT: "وكيل", REVIEWER: "مراجع", AUDITOR: "مدقق", DEPARTMENT_MANAGER: "مدير قسم", MANAGER: "مدير" };
+
+  function role() { return state.user ? state.user.role : ""; }
+  function any(list) { return list.indexOf(role()) >= 0; }
+  function isOwner() { return role() === "OWNER"; }
+  function canManageTasks() { return any(["OWNER", "COORDINATOR", "DEPARTMENT_MANAGER"]); }
+  function canArchive() { return any(["OWNER", "DEPARTMENT_MANAGER"]); }
+  function canRequestApproval() { return any(["OWNER", "COORDINATOR"]); }
+  function canDecide() { return role() === "OWNER"; }
+  function canManageAgents() { return any(["OWNER", "MANAGER"]); }
+  function canCreateDept() { return role() === "OWNER"; }
+  function canEditDept() { return any(["OWNER", "DEPARTMENT_MANAGER"]); }
+  function canUsers() { return role() === "OWNER"; }
+  function canAudit() { return any(["OWNER", "AUDITOR"]); }
 
   function signOut() {
     var token = state.token;
     state.token = null; state.user = null;
     localStorage.removeItem(KEY);
     show($("view-app"), false); show($("view-login"), true);
-    // Best effort, and after the device is already signed out: the server puts this
-    // token on its denylist, so it stops working now instead of when it expires. A
-    // refusal (expired, already revoked, offline) must not keep the user signed in here.
-    // Sent with fetch rather than api(): a 401 from this call must not call signOut again.
-    if (token && !signingOut) {
-      signingOut = true;
-      fetch("/api/v1/auth/logout", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: "Bearer " + token },
-        body: "{}"
-      }).catch(function () {
-        /* the token could not be retired on the server; nothing is left to do here */
-      }).then(function () { signingOut = false; });
+    if (token) {
+      fetch("/api/v1/auth/logout", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: "{}" }).catch(function () {});
     }
   }
 
-  function item(title, meta, pill) {
-    var row = document.createElement("div");
-    row.className = "item";
-    var top = document.createElement("div");
-    top.className = "row";
-    var name = document.createElement("div");
-    name.className = "t"; name.textContent = title;
-    top.appendChild(name);
-    if (pill) {
-      var badge = document.createElement("span");
-      badge.className = "pill " + (pill.tone || "");
-      badge.textContent = pill.text;
-      top.appendChild(badge);
-    }
+  function options(values, selected, labels) {
+    return values.map(function (value) {
+      return mk("option", { value: value, text: labels ? (labels[value] || value) : value, selected: value === selected });
+    });
+  }
+
+  function deptOptions(selected) {
+    return state.departments.map(function (dept) {
+      return mk("option", { value: dept.id, text: dept.nameAr, selected: dept.id === selected });
+    });
+  }
+
+  function userOptions(selected, blank) {
+    var list = [mk("option", { value: "", text: blank || "بدون", selected: !selected })];
+    state.users.forEach(function (user) {
+      list.push(mk("option", { value: user.id, text: user.displayName + " (" + (ROLE_AR[user.role] || user.role) + ")", selected: user.id === selected }));
+    });
+    return list;
+  }
+
+  /* ---------- tasks ---------- */
+
+  function loadTasks() {
+    return api("/api/v1/tasks").then(function (data) { state.tasks = data.tasks || []; renderTasks(); });
+  }
+
+  function taskMeta(task) {
+    var bits = [];
+    if (task.department && task.department.nameAr) bits.push(task.department.nameAr);
+    else if (task.departmentId) bits.push(task.departmentId);
+    if (task.assigneeAgent && task.assigneeAgent.name) bits.push("الوكيل: " + task.assigneeAgent.name);
+    if (task.assignedUserId) bits.push("مسندة لشخص");
+    bits.push(PRIORITY[task.priority] || task.priority);
+    if (task.dueAt) bits.push("تسليم " + day(task.dueAt));
+    if (task.archivedAt) bits.push("مؤرشفة");
+    return bits.join(" · ");
+  }
+
+  function taskRow(task) {
+    var row = mk("div", { class: "item" });
+    var top = mk("div", { class: "row" }, [
+      mk("div", { class: "t", text: task.title }),
+      mk("span", { class: "pill " + (TONE[task.status] || ""), text: STATUS[task.status] || task.status })
+    ]);
     row.appendChild(top);
-    if (meta) {
-      var m = document.createElement("div");
-      m.className = "m"; m.textContent = meta;
-      row.appendChild(m);
+    row.appendChild(mk("div", { class: "m", text: taskMeta(task) }));
+    if (canManageTasks()) {
+      var actions = mk("div", { class: "actions" }, [
+        mk("button", { class: "btn small ghost", text: "تعديل", onclick: function () { taskEditor(task); } })
+      ]);
+      row.appendChild(actions);
     }
     return row;
   }
 
-  function render(panel, nodes, emptyText) {
+  function renderTasks() {
+    var panel = $("panel-tasks");
     panel.innerHTML = "";
-    if (!nodes.length) {
-      var e = document.createElement("div");
-      e.className = "empty"; e.textContent = emptyText;
-      panel.appendChild(e);
-      return;
+    if (canManageTasks()) {
+      panel.appendChild(mk("div", { class: "toolbar" }, [
+        mk("button", { class: "btn", text: "＋ مهمة جديدة", onclick: function () { taskEditor(null); } })
+      ]));
     }
-    nodes.forEach(function (node) { panel.appendChild(node); });
+    panel.appendChild(mk("div", { id: "task-editor-host" }));
+    var list = mk("div");
+    if (!state.tasks.length) list.appendChild(mk("div", { class: "empty", text: "مفيش مهام ظاهرة لحسابك." }));
+    state.tasks.forEach(function (task) { list.appendChild(taskRow(task)); });
+    panel.appendChild(list);
   }
 
-  var STATUS = { NEW: "جديدة", IN_PROGRESS: "جارية", BLOCKED: "متعطلة", COMPLETED: "خلصت", ARCHIVED: "مؤرشفة" };
+  function taskEditor(task) {
+    var host = $("task-editor-host");
+    if (!host) return;
+    host.innerHTML = "";
+    var editing = Boolean(task);
+    var card = mk("div", { class: "form-card" });
+    card.appendChild(mk("h3", { text: editing ? "تعديل: " + task.title : "مهمة جديدة" }));
 
-  function loadTasks() {
-    return api("/api/v1/tasks").then(function (data) {
-      render($("panel-tasks"), (data.tasks || []).map(function (task) {
-        return item(task.title, (task.departmentId || "") + (task.dueAt ? " · " + String(task.dueAt).slice(0, 10) : ""),
-          { text: STATUS[task.status] || task.status, tone: task.status === "COMPLETED" ? "ok" : task.status === "BLOCKED" ? "bad" : "warn" });
-      }), "مفيش مهام ظاهرة لحسابك.");
+    var title = mk("input", { value: editing ? task.title : "", placeholder: "مثال: تجهيز تقرير الأسبوع" });
+    card.appendChild(fld("العنوان *", title));
+
+    var dept, agent, person = null, deliverable, criteria, description, priority, due, approvalBox = null;
+
+    if (editing) {
+      card.appendChild(fld("القسم", mk("input", { value: (task.department && task.department.nameAr) || task.departmentId, disabled: true })));
+    } else {
+      dept = mk("select", {}, deptOptions(""));
+      card.appendChild(fld("القسم *", dept));
+      agent = mk("select", {});
+      var fillAgents = function () {
+        agent.innerHTML = "";
+        agent.appendChild(mk("option", { value: "", text: "بدون وكيل" }));
+        state.agents.forEach(function (item) {
+          if (item.departmentId !== dept.value) return;
+          agent.appendChild(mk("option", { value: item.id, text: item.name + " — " + item.role }));
+        });
+      };
+      fillAgents();
+      dept.addEventListener("change", fillAgents);
+      card.appendChild(fld("الوكيل المسؤول", agent));
+      if (canUsers()) {
+        person = mk("select", {}, userOptions("", "بدون شخص"));
+        card.appendChild(fld("أو أسندها لشخص", person));
+      }
+    }
+
+    deliverable = mk("textarea", { value: editing ? task.deliverable : "", placeholder: "إيه اللي المفروض يتسلّم؟" });
+    card.appendChild(fld("المُخرَج المطلوب *", deliverable));
+
+    criteria = mk("textarea", { value: editing ? (task.acceptanceCriteria || []).join("\n") : "", placeholder: "سطر لكل معيار" });
+    card.appendChild(fld("معايير القبول * (سطر لكل معيار)", criteria));
+
+    description = mk("textarea", { value: editing ? (task.description || "") : "", placeholder: "تفاصيل إضافية (اختياري)" });
+    card.appendChild(fld("الوصف", description));
+
+    priority = mk("select", {}, options(["LOW", "NORMAL", "HIGH", "URGENT"], editing ? task.priority : "NORMAL", PRIORITY));
+    card.appendChild(fld("الأولوية", priority));
+
+    due = mk("input", { type: "datetime-local", value: editing ? localInput(task.dueAt) : "" });
+    card.appendChild(fld("تاريخ التسليم", due));
+
+    if (!editing) {
+      approvalBox = mk("input", { type: "checkbox" });
+      card.appendChild(mk("div", { class: "check" }, [approvalBox, mk("label", { text: "محتاجة موافقة المالك قبل الإغلاق" })]));
+    }
+
+    var evidence = null;
+    if (editing) {
+      evidence = mk("textarea", { value: (task.evidence || []).join("\n"), placeholder: "سطر لكل دليل" });
+      card.appendChild(fld("الأدلة", evidence));
+    }
+
+    var save = mk("button", { class: "btn", text: editing ? "حفظ التعديلات" : "إنشاء المهمة" });
+    var cancel = mk("button", { class: "btn ghost", text: "إلغاء", onclick: function () { host.innerHTML = ""; } });
+    var actions = mk("div", { class: "actions" }, [save, cancel]);
+    card.appendChild(actions);
+
+    if (editing && canArchive()) {
+      card.appendChild(mk("div", { class: "actions" }, [
+        mk("button", {
+          class: "btn small danger", text: "أرشفة المهمة",
+          onclick: function () {
+            if (!window.confirm("أرشفة المهمة؟ بتبقى للقراءة فقط.")) return;
+            api("/api/v1/tasks?id=" + encodeURIComponent(task.id), { method: "DELETE" })
+              .then(function () { toast("اتأرشفت", true); host.innerHTML = ""; return loadTasks(); })
+              .catch(function (error) { toast(error.message, false); });
+          }
+        })
+      ]));
+    }
+
+    if (editing) {
+      var moves = NEXT[task.status] || [];
+      if (moves.length) {
+        var bar = mk("div", { class: "actions" });
+        moves.forEach(function (next) {
+          bar.appendChild(mk("button", {
+            class: "btn small ghost", text: "→ " + (STATUS[next] || next),
+            onclick: function () { changeStatus(task, next); }
+          }));
+        });
+        card.appendChild(mk("div", {}, [mk("div", { class: "divider" }), mk("div", { class: "m", text: "تغيير الحالة:" }), bar]));
+      }
+    }
+
+    save.addEventListener("click", function () {
+      save.disabled = true;
+      var body;
+      if (editing) {
+        body = {
+          title: title.value.trim(),
+          description: description.value.trim() || null,
+          priority: priority.value,
+          deliverable: deliverable.value.trim(),
+          dueAt: due.value ? new Date(due.value).toISOString() : null,
+          evidence: lines(evidence.value)
+        };
+        if (typeof task.version === "number") body.version = task.version;
+        if (isOwner() || task.status === "NEW") body.acceptanceCriteria = lines(criteria.value);
+        if (person) body.assignedUserId = person.value || null;
+        api("/api/v1/tasks?id=" + encodeURIComponent(task.id), { method: "PATCH", body: body })
+          .then(function () { toast("اتحفظت", true); host.innerHTML = ""; return loadTasks(); })
+          .catch(function (error) { toast(error.message, false); })
+          .finally(function () { save.disabled = false; });
+      } else {
+        body = {
+          title: title.value.trim(),
+          departmentId: dept.value,
+          deliverable: deliverable.value.trim(),
+          acceptanceCriteria: lines(criteria.value),
+          priority: priority.value,
+          ownerApprovalRequired: approvalBox.checked
+        };
+        if (agent.value) body.assigneeAgentId = agent.value;
+        if (person && person.value) body.assignedUserId = person.value;
+        if (description.value.trim()) body.description = description.value.trim();
+        if (due.value) body.dueAt = new Date(due.value).toISOString();
+        api("/api/v1/tasks", { method: "POST", body: body })
+          .then(function () { toast("اتعملت المهمة", true); host.innerHTML = ""; return loadTasks(); })
+          .catch(function (error) { toast(error.message, false); })
+          .finally(function () { save.disabled = false; });
+      }
     });
+
+    host.appendChild(card);
+    host.scrollIntoView({ block: "start", behavior: "smooth" });
   }
+
+  function changeStatus(task, next) {
+    var body = { status: next };
+    if (typeof task.version === "number") body.version = task.version;
+    api("/api/v1/tasks?id=" + encodeURIComponent(task.id), { method: "PATCH", body: body })
+      .then(function () { toast("الحالة بقت " + (STATUS[next] || next), true); return loadTasks(); })
+      .catch(function (error) { toast(error.message, false); });
+  }
+
+  /* ---------- approvals ---------- */
 
   function loadApprovals() {
     return api("/api/v1/approvals").then(function (data) {
-      var pending = data.pendingCount || 0;
-      $("badge").textContent = pending ? "(" + pending + ")" : "";
-      render($("panel-approvals"), (data.approvals || []).map(function (approval) {
-        return item("طلب موافقة — " + (approval.status || ""), approval.taskId ? "المهمة: " + approval.taskId : "",
-          { text: approval.status || "", tone: approval.status === "PENDING" ? "warn" : "ok" });
-      }), "مفيش طلبات موافقة.");
+      state.approvals = data.approvals || [];
+      state.pending = data.pendingCount || 0;
+      renderApprovals();
     });
   }
+
+  function renderApprovals() {
+    var panel = $("panel-approvals");
+    panel.innerHTML = "";
+    $("badge").textContent = state.pending ? "(" + state.pending + ")" : "";
+    if (canRequestApproval()) {
+      panel.appendChild(mk("div", { class: "toolbar" }, [
+        mk("button", { class: "btn", text: "＋ طلب موافقة", onclick: approvalForm })
+      ]));
+      panel.appendChild(mk("div", { id: "approval-form-host" }));
+    }
+    var list = mk("div");
+    if (!state.approvals.length) list.appendChild(mk("div", { class: "empty", text: "مفيش طلبات موافقة." }));
+    state.approvals.forEach(function (approval) {
+      var row = mk("div", { class: "item" });
+      row.appendChild(mk("div", { class: "row" }, [
+        mk("div", { class: "t", text: (approval.task && approval.task.title) || approval.taskId }),
+        mk("span", { class: "pill " + (approval.status === "PENDING" ? "warn" : approval.status === "APPROVED" ? "ok" : "bad"), text: APPROVAL_STATUS[approval.status] || approval.status })
+      ]));
+      row.appendChild(mk("div", { class: "m", text: approval.reason || "" }));
+      if (approval.decisionNote) row.appendChild(mk("div", { class: "m", text: "القرار: " + approval.decisionNote }));
+      if (approval.status === "PENDING" && canDecide()) {
+        var note = mk("input", { placeholder: "تعليق القرار (مطلوب)" });
+        row.appendChild(fld("تعليق", note));
+        row.appendChild(mk("div", { class: "actions" }, [
+          mk("button", { class: "btn small", text: "قبول", onclick: function () { decide(approval, true, note.value); } }),
+          mk("button", { class: "btn small danger", text: "رفض", onclick: function () { decide(approval, false, note.value); } })
+        ]));
+      }
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+  }
+
+  function approvalForm() {
+    var host = $("approval-form-host");
+    host.innerHTML = "";
+    var open = state.tasks.filter(function (task) { return !task.archivedAt && task.status !== "COMPLETED"; });
+    var select = mk("select", {}, open.map(function (task) {
+      return mk("option", { value: task.id, text: task.title });
+    }));
+    var reason = mk("textarea", { placeholder: "سبب طلب الموافقة" });
+    var save = mk("button", { class: "btn", text: "إرسال الطلب" });
+    save.addEventListener("click", function () {
+      if (!select.value) { toast("اختار مهمة الأول", false); return; }
+      save.disabled = true;
+      api("/api/v1/approvals", { method: "POST", body: { taskId: select.value, reason: reason.value.trim() } })
+        .then(function () { toast("اتبعت الطلب", true); host.innerHTML = ""; return loadApprovals(); })
+        .catch(function (error) { toast(error.message, false); })
+        .finally(function () { save.disabled = false; });
+    });
+    host.appendChild(mk("div", { class: "form-card" }, [
+      mk("h3", { text: "طلب موافقة جديد" }),
+      fld("المهمة", select),
+      fld("السبب", reason),
+      mk("div", { class: "actions" }, [save, mk("button", { class: "btn ghost", text: "إلغاء", onclick: function () { host.innerHTML = ""; } })])
+    ]));
+  }
+
+  function decide(approval, approved, note) {
+    if (!note || !note.trim()) { toast("اكتب تعليق القرار", false); return; }
+    var body = { approved: approved, decisionNote: note.trim() };
+    if (typeof approval.version === "number") body.version = approval.version;
+    api("/api/v1/approvals?id=" + encodeURIComponent(approval.id), { method: "PATCH", body: body })
+      .then(function () { toast(approved ? "اتقبلت" : "اترفضت", true); return loadApprovals(); })
+      .catch(function (error) { toast(error.message, false); });
+  }
+
+  /* ---------- agents ---------- */
 
   function loadAgents() {
-    return api("/api/v1/agents").then(function (data) {
-      render($("panel-agents"), (data.agents || []).map(function (agent) {
-        return item(agent.name, (agent.role || "") + " · " + ((agent.department && agent.department.nameAr) || ""),
-          { text: agent.status || "", tone: agent.status === "CONNECTED" ? "ok" : "" });
-      }), "مفيش وكلاء.");
-    });
+    return api("/api/v1/agents").then(function (data) { state.agents = data.agents || []; renderAgents(); });
   }
 
-  function loadDepartments() {
-    return api("/api/v1/departments").then(function (data) {
-      render($("panel-departments"), (data.departments || []).map(function (department) {
-        return item(department.nameAr, (department.agents || []).length + " وكيل", null);
-      }), "مفيش أقسام.");
+  function renderAgents() {
+    var panel = $("panel-agents");
+    panel.innerHTML = "";
+    if (canManageAgents()) {
+      panel.appendChild(mk("div", { class: "toolbar" }, [
+        mk("button", { class: "btn", text: "＋ وكيل جديد", onclick: function () { agentEditor(null); } })
+      ]));
+    }
+    panel.appendChild(mk("div", { id: "agent-editor-host" }));
+    var list = mk("div");
+    if (!state.agents.length) list.appendChild(mk("div", { class: "empty", text: "مفيش وكلاء." }));
+    state.agents.forEach(function (agent) {
+      var row = mk("div", { class: "item" });
+      row.appendChild(mk("div", { class: "row" }, [
+        mk("div", { class: "t", text: agent.name }),
+        mk("span", { class: "pill " + (agent.status === "CONNECTED" ? "ok" : agent.status === "DISABLED" ? "bad" : ""), text: AGENT_STATUS[agent.status] || agent.status })
+      ]));
+      row.appendChild(mk("div", { class: "m", text: (agent.role || "") + " · " + ((agent.department && agent.department.nameAr) || agent.departmentId || "") }));
+      if (canManageAgents()) {
+        row.appendChild(mk("div", { class: "actions" }, [
+          mk("button", { class: "btn small ghost", text: "تعديل", onclick: function () { agentEditor(agent); } })
+        ]));
+      }
+      list.appendChild(row);
     });
+    panel.appendChild(list);
   }
+
+  function agentEditor(agent) {
+    var host = $("agent-editor-host");
+    if (!host) return;
+    host.innerHTML = "";
+    var editing = Boolean(agent);
+    var name = mk("input", { value: editing ? agent.name : "", placeholder: "اسم الوكيل" });
+    var provider = mk("input", { value: editing ? agent.provider : "", placeholder: "المزوّد (مثال: anthropic)" });
+    var roleInput = mk("input", { value: editing ? agent.role : "", placeholder: "الدور (مثال: Researcher)" });
+    var dept = mk("select", {}, deptOptions(editing ? agent.departmentId : ""));
+    var status = mk("select", {}, options(["PLANNED", "CONNECTED", "DISCONNECTED", "DISABLED"], editing ? agent.status : "PLANNED", AGENT_STATUS));
+    var privateBox = mk("input", { type: "checkbox", checked: editing ? Boolean(agent.isPrivate) : false });
+
+    var card = mk("div", { class: "form-card" }, [
+      mk("h3", { text: editing ? "تعديل وكيل" : "وكيل جديد" }),
+      fld("الاسم *", name),
+      fld("المزوّد *", provider),
+      fld("الدور *", roleInput),
+      fld("القسم *", dept)
+    ]);
+    if (editing) card.appendChild(fld("الحالة", status));
+    if (isOwner()) card.appendChild(mk("div", { class: "check" }, [privateBox, mk("label", { text: "وكيل خاص (يظهر للمالك فقط)" })]));
+
+    var save = mk("button", { class: "btn", text: editing ? "حفظ" : "إضافة" });
+    card.appendChild(mk("div", { class: "actions" }, [save, mk("button", { class: "btn ghost", text: "إلغاء", onclick: function () { host.innerHTML = ""; } })]));
+    if (editing && canManageAgents()) {
+      card.appendChild(mk("div", { class: "actions" }, [
+        mk("button", {
+          class: "btn small danger", text: "إيقاف الوكيل",
+          onclick: function () {
+            if (!window.confirm("إيقاف الوكيل؟")) return;
+            api("/api/v1/agents?id=" + encodeURIComponent(agent.id), { method: "DELETE" })
+              .then(function () { toast("اتوقف", true); host.innerHTML = ""; return loadAgents(); })
+              .catch(function (error) { toast(error.message, false); });
+          }
+        })
+      ]));
+    }
+
+    save.addEventListener("click", function () {
+      save.disabled = true;
+      var body = { name: name.value.trim(), provider: provider.value.trim(), role: roleInput.value.trim(), departmentId: dept.value };
+      if (editing) {
+        body.status = status.value;
+        if (isOwner()) body.isPrivate = privateBox.checked;
+        api("/api/v1/agents?id=" + encodeURIComponent(agent.id), { method: "PATCH", body: body })
+          .then(function () { toast("اتحفظ", true); host.innerHTML = ""; return loadAgents(); })
+          .catch(function (error) { toast(error.message, false); })
+          .finally(function () { save.disabled = false; });
+      } else {
+        api("/api/v1/agents", { method: "POST", body: body })
+          .then(function () { toast("اتضاف", true); host.innerHTML = ""; return loadAgents(); })
+          .catch(function (error) { toast(error.message, false); })
+          .finally(function () { save.disabled = false; });
+      }
+    });
+    host.appendChild(card);
+    host.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  /* ---------- departments ---------- */
+
+  function loadDepartments() {
+    return api("/api/v1/departments").then(function (data) { state.departments = data.departments || []; renderDepartments(); });
+  }
+
+  function renderDepartments() {
+    var panel = $("panel-departments");
+    panel.innerHTML = "";
+    if (canCreateDept()) {
+      panel.appendChild(mk("div", { class: "toolbar" }, [
+        mk("button", { class: "btn", text: "＋ قسم جديد", onclick: function () { departmentEditor(null); } })
+      ]));
+    }
+    panel.appendChild(mk("div", { id: "dept-editor-host" }));
+    var list = mk("div");
+    if (!state.departments.length) list.appendChild(mk("div", { class: "empty", text: "مفيش أقسام." }));
+    state.departments.forEach(function (dept) {
+      var row = mk("div", { class: "item" });
+      row.appendChild(mk("div", { class: "row" }, [
+        mk("div", { class: "t", text: dept.nameAr }),
+        mk("span", { class: "pill", text: (dept.agents || []).length + " وكيل" })
+      ]));
+      if (dept.description) row.appendChild(mk("div", { class: "m", text: dept.description }));
+      if (canEditDept() && (isOwner() || state.user.departmentId === dept.id)) {
+        row.appendChild(mk("div", { class: "actions" }, [
+          mk("button", { class: "btn small ghost", text: "تعديل", onclick: function () { departmentEditor(dept); } })
+        ]));
+      }
+      list.appendChild(row);
+    });
+    panel.appendChild(list);
+  }
+
+  function departmentEditor(dept) {
+    var host = $("dept-editor-host");
+    if (!host) return;
+    host.innerHTML = "";
+    var editing = Boolean(dept);
+    var name = mk("input", { value: editing ? dept.nameAr : "", placeholder: "اسم القسم" });
+    var description = mk("textarea", { value: editing ? (dept.description || "") : "", placeholder: "وصف مختصر" });
+    var privateBox = mk("input", { type: "checkbox", checked: editing ? Boolean(dept.isPrivate) : false });
+
+    var card = mk("div", { class: "form-card" }, [
+      mk("h3", { text: editing ? "تعديل قسم" : "قسم جديد" }),
+      fld("الاسم بالعربي *", name),
+      fld("الوصف", description)
+    ]);
+    if (isOwner()) card.appendChild(mk("div", { class: "check" }, [privateBox, mk("label", { text: "قسم خاص (يظهر للمالك فقط)" })]));
+
+    var save = mk("button", { class: "btn", text: editing ? "حفظ" : "إضافة" });
+    card.appendChild(mk("div", { class: "actions" }, [save, mk("button", { class: "btn ghost", text: "إلغاء", onclick: function () { host.innerHTML = ""; } })]));
+    if (editing && isOwner()) {
+      card.appendChild(mk("div", { class: "actions" }, [
+        mk("button", {
+          class: "btn small danger", text: "أرشفة القسم",
+          onclick: function () {
+            if (!window.confirm("أرشفة القسم؟")) return;
+            api("/api/v1/departments?id=" + encodeURIComponent(dept.id), { method: "DELETE" })
+              .then(function () { toast("اتأرشف", true); host.innerHTML = ""; return loadDepartments(); })
+              .catch(function (error) { toast(error.message, false); });
+          }
+        })
+      ]));
+    }
+
+    save.addEventListener("click", function () {
+      save.disabled = true;
+      var body = { nameAr: name.value.trim(), description: description.value.trim() || null };
+      if (isOwner()) body.isPrivate = privateBox.checked;
+      var call = editing
+        ? api("/api/v1/departments?id=" + encodeURIComponent(dept.id), { method: "PATCH", body: body })
+        : api("/api/v1/departments", { method: "POST", body: body });
+      call.then(function () { toast("اتحفظ", true); host.innerHTML = ""; return loadDepartments(); })
+        .catch(function (error) { toast(error.message, false); })
+        .finally(function () { save.disabled = false; });
+    });
+    host.appendChild(card);
+    host.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  /* ---------- admin: users + audit ---------- */
+
+  function loadAdmin() {
+    var jobs = [];
+    if (canUsers()) jobs.push(api("/api/v1/users").then(function (data) { state.users = data.users || []; }));
+    if (canAudit()) jobs.push(api("/api/v1/audit?limit=50").then(function (data) { state.audit = data.events || []; }));
+    return Promise.all(jobs).then(renderAdmin);
+  }
+
+  function renderAdmin() {
+    var panel = $("panel-admin");
+    panel.innerHTML = "";
+    if (canUsers()) {
+      panel.appendChild(mk("div", { class: "toolbar" }, [
+        mk("button", { class: "btn", text: "＋ مستخدم جديد", onclick: function () { userEditor(null); } })
+      ]));
+      panel.appendChild(mk("h2", { text: "المستخدمون", style: "margin-top:0" }));
+      panel.appendChild(mk("div", { id: "user-editor-host" }));
+      var users = mk("div");
+      if (!state.users.length) users.appendChild(mk("div", { class: "empty", text: "مفيش مستخدمين." }));
+      state.users.forEach(function (user) {
+        var row = mk("div", { class: "item" });
+        row.appendChild(mk("div", { class: "row" }, [
+          mk("div", { class: "t", text: user.displayName }),
+          mk("span", { class: "pill " + (user.active ? "ok" : "bad"), text: user.active ? "نشط" : "موقوف" })
+        ]));
+        row.appendChild(mk("div", { class: "m", text: user.email + " · " + (ROLE_AR[user.role] || user.role) }));
+        if (user.role !== "OWNER") {
+          row.appendChild(mk("div", { class: "actions" }, [
+            mk("button", { class: "btn small ghost", text: "تعديل", onclick: function () { userEditor(user); } })
+          ]));
+        }
+        users.appendChild(row);
+      });
+      panel.appendChild(users);
+    }
+    if (canAudit()) {
+      panel.appendChild(mk("div", { class: "divider" }));
+      panel.appendChild(mk("h2", { text: "سجل التدقيق" }));
+      var log = mk("div");
+      if (!state.audit.length) log.appendChild(mk("div", { class: "empty", text: "مفيش أحداث." }));
+      state.audit.forEach(function (event) {
+        var row = mk("div", { class: "item" });
+        row.appendChild(mk("div", { class: "t", text: event.action + " · " + (event.entityType || "") }));
+        row.appendChild(mk("div", { class: "m", text: (event.actor ? event.actor.displayName + " — " : "") + String(event.occurredAt || "").slice(0, 19).replace("T", " ") }));
+        log.appendChild(row);
+      });
+      panel.appendChild(log);
+    }
+  }
+
+  function userEditor(user) {
+    var host = $("user-editor-host");
+    if (!host) return;
+    host.innerHTML = "";
+    var editing = Boolean(user);
+    var card = mk("div", { class: "form-card" });
+    card.appendChild(mk("h3", { text: editing ? "تعديل: " + user.displayName : "مستخدم جديد" }));
+
+    var name = mk("input", { value: editing ? user.displayName : "" });
+    var email = mk("input", { type: "email", value: editing ? user.email : "" });
+    var roleSelect = mk("select", {}, options(ROLES, editing ? user.role : "AGENT", ROLE_AR));
+    var password = mk("input", { type: "password", placeholder: "10 أحرف على الأقل، فيها حرف ورقم" });
+    var dept = mk("select", {}, [mk("option", { value: "", text: "بدون قسم" })].concat(deptOptions(editing ? user.departmentId : "")));
+    var activeBox = mk("input", { type: "checkbox", checked: editing ? Boolean(user.active) : true });
+
+    if (editing) {
+      card.appendChild(fld("الاسم", mk("input", { value: user.displayName, disabled: true })));
+      card.appendChild(fld("الإيميل", mk("input", { value: user.email, disabled: true })));
+      card.appendChild(fld("الدور", roleSelect));
+      card.appendChild(fld("القسم", dept));
+      card.appendChild(mk("div", { class: "check" }, [activeBox, mk("label", { text: "الحساب نشط" })]));
+    } else {
+      card.appendChild(fld("الاسم *", name));
+      card.appendChild(fld("الإيميل *", email));
+      card.appendChild(fld("الدور *", roleSelect));
+      card.appendChild(fld("كلمة السر المبدئية *", password));
+      card.appendChild(fld("القسم", dept));
+    }
+
+    var save = mk("button", { class: "btn", text: editing ? "حفظ" : "إنشاء الحساب" });
+    card.appendChild(mk("div", { class: "actions" }, [save, mk("button", { class: "btn ghost", text: "إلغاء", onclick: function () { host.innerHTML = ""; } })]));
+    if (editing) {
+      card.appendChild(mk("div", { class: "actions" }, [
+        mk("button", {
+          class: "btn small danger", text: "حذف الحساب",
+          onclick: function () {
+            if (!window.confirm("حذف الحساب نهائيًا؟")) return;
+            api("/api/v1/users?id=" + encodeURIComponent(user.id), { method: "DELETE" })
+              .then(function () { toast("اتحذف", true); host.innerHTML = ""; return loadAdmin(); })
+              .catch(function (error) { toast(error.message, false); });
+          }
+        })
+      ]));
+    }
+
+    save.addEventListener("click", function () {
+      save.disabled = true;
+      var body;
+      if (editing) {
+        body = { role: roleSelect.value, active: activeBox.checked, departmentId: dept.value || null };
+        api("/api/v1/users?id=" + encodeURIComponent(user.id), { method: "PATCH", body: body })
+          .then(function () { toast("اتحفظ", true); host.innerHTML = ""; return loadAdmin(); })
+          .catch(function (error) { toast(error.message, false); })
+          .finally(function () { save.disabled = false; });
+      } else {
+        body = { displayName: name.value.trim(), email: email.value.trim(), role: roleSelect.value, password: password.value };
+        if (dept.value) body.departmentId = dept.value;
+        api("/api/v1/users", { method: "POST", body: body })
+          .then(function () { toast("اتعمل الحساب", true); host.innerHTML = ""; return loadAdmin(); })
+          .catch(function (error) { toast(error.message, false); })
+          .finally(function () { save.disabled = false; });
+      }
+    });
+    host.appendChild(card);
+    host.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  /* ---------- shell ---------- */
 
   function openTab(tab) {
     state.tab = tab;
     Array.prototype.forEach.call(document.querySelectorAll(".tab"), function (node) {
       node.classList.toggle("on", node.dataset.tab === tab);
     });
-    ["tasks", "approvals", "agents", "departments", "account"].forEach(function (name) {
+    ["tasks", "approvals", "agents", "departments", "admin", "account"].forEach(function (name) {
       show($("panel-" + name), name === tab);
     });
-    var loaders = { tasks: loadTasks, approvals: loadApprovals, agents: loadAgents, departments: loadDepartments };
-    if (loaders[tab]) loaders[tab]().catch(function (error) { render($("panel-" + tab), [], error.message); });
+    var loaders = { tasks: loadTasks, approvals: loadApprovals, agents: loadAgents, departments: loadDepartments, admin: loadAdmin };
+    if (loaders[tab]) loaders[tab]().catch(function (error) { toast(error.message, false); });
   }
 
   function enterApp(user) {
     state.user = user;
     show($("view-login"), false); show($("view-app"), true);
     $("hello").textContent = "أهلًا " + (user.displayName || "");
-    $("who").textContent = user.email + " · " + user.role;
-    openTab("tasks");
+    $("who").textContent = user.email + " · " + (ROLE_AR[user.role] || user.role);
+    show($("tab-admin"), canUsers() || canAudit());
+    if (state.tab === "admin" && !(canUsers() || canAudit())) state.tab = "tasks";
+    var warm = [loadDepartments(), loadAgents()];
+    if (canUsers()) warm.push(api("/api/v1/users").then(function (data) { state.users = data.users || []; }));
+    Promise.all(warm).catch(function () {}).then(function () { openTab(state.tab); });
   }
 
   $("login-form").addEventListener("submit", function (event) {
     event.preventDefault();
     clear($("login-error"));
     $("login-btn").disabled = true;
-    // The header is how the server knows not to hand this page a thirty-day refresh token
-    // it has no way to revoke. Without it the page still works, but it gets one.
     api("/api/v1/auth/login", {
       method: "POST",
       headers: { "x-client-type": "web" },
