@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { prisma } from "../../_lib/db.js";
-import { verifyToken } from "../../_lib/tokens.js";
-import { revokeSession } from "../../_lib/refresh.js";
-import { withRequest } from "../../_lib/http.js";
-import { limit } from "../../_lib/rate-limit.js";
+import { prisma } from "../../db.js";
+import { verifyToken } from "../../tokens.js";
+import { revokeSession } from "../../refresh.js";
+import { withRequest } from "../../http.js";
+import { limit } from "../../rate-limit.js";
 
 /**
  * Signing out never fails.

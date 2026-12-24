@@ -1,14 +1,14 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { userRepository } from "../../_lib/repositories/user-repository.js";
-import { prisma } from "../../_lib/db.js";
-import { DUMMY_HASH, verifyPassword } from "../../_lib/password.js";
-import { issueAccessOnly, issueSession } from "../../_lib/refresh.js";
-import { ApiError, isWebClient, withRequest } from "../../_lib/http.js";
-import { parse } from "../../_lib/validate.js";
-import { loginSchema } from "../../_lib/schemas.js";
-import { limit } from "../../_lib/rate-limit.js";
-import { isLocked, lockRefusal } from "../../_lib/lockout.js";
-import { logger } from "../../_lib/logger.js";
+import { userRepository } from "../../repositories/user-repository.js";
+import { prisma } from "../../db.js";
+import { DUMMY_HASH, verifyPassword } from "../../password.js";
+import { issueAccessOnly, issueSession } from "../../refresh.js";
+import { ApiError, isWebClient, withRequest } from "../../http.js";
+import { parse } from "../../validate.js";
+import { loginSchema } from "../../schemas.js";
+import { limit } from "../../rate-limit.js";
+import { isLocked, lockRefusal } from "../../lockout.js";
+import { logger } from "../../logger.js";
 
 const GENERIC_ERROR = "Invalid email or password.";
 

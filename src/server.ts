@@ -12,10 +12,10 @@ import tasksHandler from "../api/v1/tasks.js";
 import approvalsHandler from "../api/v1/approvals.js";
 import usersHandler from "../api/v1/users.js";
 import auditHandler from "../api/v1/audit.js";
-import loginHandler from "../api/v1/auth/login.js";
-import refreshHandler from "../api/v1/auth/refresh.js";
-import logoutHandler from "../api/v1/auth/logout.js";
-import changePasswordHandler from "../api/v1/auth/change-password.js";
+import loginHandler from "../api/_lib/handlers/auth/login.js";
+import refreshHandler from "../api/_lib/handlers/auth/refresh.js";
+import logoutHandler from "../api/_lib/handlers/auth/logout.js";
+import changePasswordHandler from "../api/_lib/handlers/auth/change-password.js";
 import openapiHandler from "../api/openapi.js";
 import directoryHandler from "../api/v1/integration/directory.js";
 

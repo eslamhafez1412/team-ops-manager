@@ -1,9 +1,9 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { rotateSession } from "../../_lib/refresh.js";
-import { ApiError, withRequest } from "../../_lib/http.js";
-import { parse } from "../../_lib/validate.js";
-import { refreshSchema } from "../../_lib/schemas.js";
-import { limit } from "../../_lib/rate-limit.js";
+import { rotateSession } from "../../refresh.js";
+import { ApiError, withRequest } from "../../http.js";
+import { parse } from "../../validate.js";
+import { refreshSchema } from "../../schemas.js";
+import { limit } from "../../rate-limit.js";
 
 async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== "POST") {
