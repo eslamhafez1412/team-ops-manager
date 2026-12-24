@@ -11,7 +11,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const root = new URL("..", import.meta.url).pathname;
@@ -30,7 +30,7 @@ function functionFiles() {
       }
       if (entry.startsWith("_")) continue;
       if (!/\.(?:ts|js)$/.test(entry) || entry.endsWith(".d.ts")) continue;
-      found.push(full.slice(root.length));
+      found.push(`/${full.slice(root.length)}`);
     }
   };
   walk(join(root, "api"));
@@ -80,17 +80,72 @@ test("an unknown segment under /api/v1/auth is a 404, not another endpoint", asy
   assert.deepEqual(res.body, { error: "Not found." });
 });
 
-test("the dispatcher hands a known segment to its own handler", async () => {
-  // An empty body fails the refresh schema inside the handler, which is the proof that the
-  // request reached it rather than the 404 branch.
-  const res = await callDispatcher({ query: { path: ["refresh"] }, body: {} });
-  assert.equal(res.statusCode, 400, JSON.stringify(res.body));
-  assert.equal(res.body?.code, "BAD_REQUEST", JSON.stringify(res.body));
+test("every auth segment reaches its own handler", async () => {
+  // Four segments, four different answers, each one only its own handler produces:
+  // login and refresh reject an empty body with their schemas, logout never fails, and
+  // change-password wants a signed-in account before it looks at the body.
+  const cases = [
+    ["login", 400, "BAD_REQUEST"],
+    ["refresh", 400, "BAD_REQUEST"],
+    ["logout", 200, undefined],
+    ["change-password", 401, undefined]
+  ];
+  for (const [segment, status, code] of cases) {
+    const res = await callDispatcher({ query: { path: [segment] }, body: {} });
+    assert.equal(res.statusCode, status, `${segment}: ${JSON.stringify(res.body)}`);
+    if (code) assert.equal(res.body?.code, code, `${segment}: ${JSON.stringify(res.body)}`);
+  }
 });
 
-test("a single-segment path and a multi-segment one behave the same way", async () => {
-  // change-password demands a signed-in account before it reads the body, so a 401 proves
-  // the request reached that handler rather than the 404 branch.
-  const res = await callDispatcher({ query: { path: ["change-password", "extra"] }, body: {} });
-  assert.equal(res.statusCode, 401, JSON.stringify(res.body));
+test("the fallback covers every way of not naming a handler", async () => {
+  const paths = [
+    undefined, // /api/v1/auth exactly: no path segment at all
+    [], // an empty segment list
+    ["nope"], // a name that never existed
+    ["refreshx"], // one character away from a real handler
+    ["Login"], // routes are exact, so case does not match
+    ["../login"] // a traversal attempt is not a route
+  ];
+  for (const path of paths) {
+    const res = await callDispatcher({ query: path === undefined ? {} : { path }, body: {} });
+    assert.equal(res.statusCode, 404, `path ${JSON.stringify(path)}: ${JSON.stringify(res.body)}`);
+    assert.deepEqual(res.body, { error: "Not found." }, `path ${JSON.stringify(path)}`);
+  }
+});
+
+test("api/_lib is not counted as a function", () => {
+  const files = functionFiles();
+  assert.equal(
+    files.some((file) => file.includes("/_")),
+    false,
+    `no path with an underscore segment counts: ${files.join(", ")}`
+  );
+  // The handlers really are there; if the rule above were wrong they would each cost a
+  // function and the deployment would fail again.
+  assert.ok(
+    existsSync(join(root, "api/_lib/handlers/auth/login.ts")),
+    "the auth handlers live under api/_lib"
+  );
+  assert.equal(
+    files.some((file) => file.includes("handlers/auth")),
+    false,
+    "the auth handlers are not in the function list"
+  );
+});
+
+test("the function list is the set this deployment expects", () => {
+  assert.deepEqual(functionFiles(), [
+    "/api/health.ts",
+    "/api/openapi.ts",
+    "/api/update-manifest.ts",
+    "/api/v1/agents.ts",
+    "/api/v1/approvals.ts",
+    "/api/v1/audit.ts",
+    "/api/v1/auth/[...path].ts",
+    "/api/v1/departments.ts",
+    "/api/v1/integration/directory.ts",
+    "/api/v1/me.ts",
+    "/api/v1/tasks.ts",
+    "/api/v1/users.ts"
+  ]);
 });
