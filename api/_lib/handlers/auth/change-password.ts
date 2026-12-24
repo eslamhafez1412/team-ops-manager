@@ -1,13 +1,13 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { prisma } from "../../_lib/db.js";
-import { userRepository } from "../../_lib/repositories/user-repository.js";
-import { requireUser } from "../../_lib/auth.js";
-import { hashPassword, verifyPassword } from "../../_lib/password.js";
-import { issueAccessOnly, issueSession, revokeAllSessions } from "../../_lib/refresh.js";
-import { ApiError, isWebClient, withRequest } from "../../_lib/http.js";
-import { parse } from "../../_lib/validate.js";
-import { changePasswordSchema } from "../../_lib/schemas.js";
-import { limit } from "../../_lib/rate-limit.js";
+import { prisma } from "../../db.js";
+import { userRepository } from "../../repositories/user-repository.js";
+import { requireUser } from "../../auth.js";
+import { hashPassword, verifyPassword } from "../../password.js";
+import { issueAccessOnly, issueSession, revokeAllSessions } from "../../refresh.js";
+import { ApiError, isWebClient, withRequest } from "../../http.js";
+import { parse } from "../../validate.js";
+import { changePasswordSchema } from "../../schemas.js";
+import { limit } from "../../rate-limit.js";
 
 // Password policy: long enough to matter, and not a repeat of the old one.
 const MIN_LENGTH = 10;
