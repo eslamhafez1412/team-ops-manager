@@ -26,9 +26,42 @@ const routes: Record<string, Handler> = {
   "change-password": changePassword
 };
 
+/** The part of the request path after `/api/v1/auth/`, with the query string dropped. */
+const PREFIX = "/api/v1/auth/";
+
+/**
+ * The segment that picks a handler.
+ *
+ * `req.query.path` is what a catch-all is documented to give, and Express-style callers and
+ * tests supply it — but on the first Vercel deployment it came back empty, so the function
+ * answered 404 for every endpoint while the same code passed locally. The URL is the
+ * request itself, so it is read directly when the query has nothing: `req.url` carries the
+ * path on Vercel and on the Express server alike.
+ */
+function segmentsOf(req: VercelRequest): string[] {
+  const fromQuery = req.query?.path;
+  const querySegments = Array.isArray(fromQuery)
+    ? fromQuery
+    : typeof fromQuery === "string"
+      ? [fromQuery]
+      : [];
+  if (querySegments.length > 0) return querySegments;
+
+  const url = typeof req.url === "string" ? req.url : "";
+  try {
+    const pathname = new URL(url, "http://localhost").pathname;
+    if (!pathname.startsWith(PREFIX)) return [];
+    return pathname
+      .slice(PREFIX.length)
+      .split("/")
+      .filter((segment) => segment.length > 0);
+  } catch {
+    return [];
+  }
+}
+
 export default function handler(req: VercelRequest, res: VercelResponse) {
-  const raw = req.query.path;
-  const segments = Array.isArray(raw) ? raw : typeof raw === "string" ? [raw] : [];
+  const segments = segmentsOf(req);
   const route = routes[segments[0] ?? ""];
   if (!route) {
     // A 404 rather than a pass-through: an unknown segment under /api/v1/auth/ has no
