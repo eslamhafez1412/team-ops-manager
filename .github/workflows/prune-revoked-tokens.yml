@@ -27,22 +27,20 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # The production database is not in this repository, so the run says when it has no
-      # target instead of failing red every night. Same shape as the release job in
-      # android.yml, which skips without the signing key.
-      - name: Check the database URL
-        id: target
+      # A missing secret fails the job on purpose. This job has one purpose, so skipping it
+      # means the purpose never happens while the run reports success; the skip copied from
+      # the release job in android.yml does not transfer, because a dispatched release run
+      # without a signing key has nothing to do and nobody is waiting on it. Nobody watches a
+      # scheduled run either, which is exactly why the fault has to be the loud part.
+      - name: Fail when the database URL is missing
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -n "$DATABASE_URL" ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Nothing was pruned::The DATABASE_URL secret is not set for this repository, so the scheduled delete was skipped."
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error title=DATABASE_URL is not set::The prune job cannot delete anything without the repository secret DATABASE_URL, and a skipped delete looks like a clean night. Add the secret under Settings -> Secrets and variables -> Actions."
+            exit 1
           fi
       - name: Delete expired rows
-        if: steps.target.outputs.present == 'true'
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: node scripts/prune-revoked-tokens.mjs
