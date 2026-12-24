@@ -312,6 +312,10 @@
 
     if (editing) {
       card.appendChild(fld("القسم", mk("input", { value: (task.department && task.department.nameAr) || task.departmentId, disabled: true })));
+      if (canUsers()) {
+        person = mk("select", {}, userOptions(task.assignedUserId || "", "بدون شخص"));
+        card.appendChild(fld("إسناد لشخص", person));
+      }
     } else {
       dept = mk("select", {}, deptOptions(""));
       card.appendChild(fld("القسم *", dept));
