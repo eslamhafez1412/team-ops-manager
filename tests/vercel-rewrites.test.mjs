@@ -67,6 +67,17 @@ const rewrites = config.rewrites ?? [];
 const routes = apiRoutes();
 const serves = expressPaths();
 
+/**
+ * A catch-all route (`api/v1/auth/[...path].ts`) serves every path under its prefix, which
+ * is how the auth endpoints fit inside the plan's function limit. A path it covers is
+ * reachable even though no file has that exact name.
+ */
+const catchAllPrefixes = [...routes]
+  .filter((route) => route.endsWith("/[...path]"))
+  .map((route) => route.slice(0, -"/[...path]".length));
+
+const coveredByCatchAll = (path) => catchAllPrefixes.some((prefix) => path.startsWith(`${prefix}/`));
+
 const staticFile = (destination) => {
   for (const candidate of [join(root, "public", destination), join(root, "public", `${destination}.html`)]) {
     try {
@@ -115,6 +126,7 @@ test("every path the Express server serves is reachable on Vercel", () => {
   const missing = [];
   for (const path of serves) {
     if (routes.has(path)) continue; // a function of the same name: no rewrite needed
+    if (coveredByCatchAll(path)) continue; // a catch-all route serves it
     if (rewritten.has(path)) continue; // an explicit rewrite covers it
     if (EXPRESS_ONLY.has(path)) continue; // a difference this file already accounts for
     missing.push(path);
